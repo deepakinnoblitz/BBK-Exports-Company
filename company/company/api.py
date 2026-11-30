@@ -3938,9 +3938,6 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
         if not emp_name:
             errors.append(f"Row {row_num}: Employee Name is required")
             continue
-        if not email:
-            errors.append(f"Row {row_num}: Email is required")
-            continue
         if not emp_type:
             errors.append(f"Row {row_num}: Employee Type is required")
             continue
