@@ -124,6 +124,42 @@ def sync_smartoffice_logs(from_datetime=None, to_datetime=None, sync_type="Manua
         devices = frappe.get_all("Biometric Device", fields=["name", "serial_number"])
         device_map = {d.serial_number.strip(): d.name for d in devices if d.serial_number}
 
+        # Preload active employees into memory to avoid per-punch SQL queries
+        emp_rows = frappe.get_all(
+            "Employee",
+            filters={"status": "Active"},
+            fields=["name", "employee_name", "employee_id"],
+        )
+        emp_by_code = {}
+        for emp_row in emp_rows:
+            if emp_row.name:
+                emp_by_code[emp_row.name.strip().upper()] = emp_row
+            if emp_row.employee_id:
+                emp_by_code[str(emp_row.employee_id).strip().upper()] = emp_row
+
+        # Pre-check duplicate external hashes in chunks of 500
+        existing_hashes = set()
+        if raw_logs:
+            all_hashes = list({
+                compute_external_hash(
+                    item["employee_code"],
+                    item["log_datetime"],
+                    item["punch_direction"],
+                    item["serial_number"],
+                )
+                for item in raw_logs
+            })
+            for idx in range(0, len(all_hashes), 500):
+                chunk = all_hashes[idx:idx + 500]
+                if chunk:
+                    existing_hashes.update(
+                        frappe.get_all(
+                            "Biometric Log",
+                            filters={"external_hash": ["in", chunk]},
+                            pluck="external_hash",
+                        )
+                    )
+
         for item in raw_logs:
             emp_code = item["employee_code"]
             log_dt = item["log_datetime"]
@@ -133,11 +169,12 @@ def sync_smartoffice_logs(from_datetime=None, to_datetime=None, sync_type="Manua
             ext_hash = compute_external_hash(emp_code, log_dt, direction, serial)
 
             # Check deduplication
-            if frappe.db.exists("Biometric Log", {"external_hash": ext_hash}):
+            if ext_hash in existing_hashes:
                 duplicates_skipped += 1
                 continue
+            existing_hashes.add(ext_hash)
 
-            emp_info = find_employee_by_code(emp_code)
+            emp_info = emp_by_code.get(emp_code.strip().upper()) if emp_code else None
             device_name = device_map.get(serial) if serial else None
 
             log_doc = frappe.new_doc("Biometric Log")

@@ -1000,8 +1000,23 @@ def generate_rotation_assignments(rotation_name=None, employees=None, start_date
 		frappe.throw(f"Shift Rotation '{rotation_name}' not found.")
 
 	rot = frappe.get_doc("Shift Rotation", rotation_name)
+	if (rot.status or "Active") != "Active":
+		frappe.throw(f"Shift Rotation '{rot.rotation_name or rotation_name}' is Inactive. Only Active rotations can generate rosters.")
+
 	if not rot.sequences:
 		frappe.throw("Shift Rotation has no shift sequences configured.")
+
+	seq_shifts = list({seq.shift for seq in rot.sequences if getattr(seq, "shift", None)})
+	if seq_shifts:
+		inactive_shifts = frappe.db.get_all(
+			"Shift",
+			filters={"name": ["in", seq_shifts], "status": "Inactive"},
+			pluck="name",
+		)
+		if inactive_shifts:
+			frappe.throw(
+				f"Cannot generate roster: Shift Rotation contains Inactive shift(s): {', '.join(inactive_shifts)}."
+			)
 
 	# Assignees determination
 	target_employees = employees or []
