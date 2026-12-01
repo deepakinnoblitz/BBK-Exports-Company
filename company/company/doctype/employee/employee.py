@@ -305,6 +305,14 @@ class Employee(Document):
 				"for_value": self.name
 			})
 
+			if old_user not in ("Administrator", "Guest"):
+				frappe.sessions.clear_sessions(user=old_user, force=True)
+				if (
+					not self.user
+					and not frappe.db.exists("Employee", {"user": old_user, "name": ["!=", self.name]})
+				):
+					frappe.db.set_value("User", old_user, "enabled", 0)
+
 		if self.user:
 			user_roles = frappe.get_roles(self.user)
 			if "Employee" in user_roles:
@@ -330,6 +338,25 @@ class Employee(Document):
 			"allow": "Employee",
 			"for_value": self.name
 		})
+
+
+def validate_employee_user_on_login(login_manager):
+	"""Ensure non-admin/HR users are enabled and linked to an Employee via Employee.user."""
+	user_name = getattr(login_manager, "user", None)
+	if not user_name or user_name in ("Administrator", "Guest"):
+		return
+
+	roles = frappe.get_roles(user_name)
+	if any(r in roles for r in ("System Manager", "HR", "HR Manager", "HR User")):
+		return
+
+	is_enabled = frappe.db.get_value("User", user_name, "enabled")
+	has_employee_link = frappe.db.exists("Employee", {"user": user_name})
+	if not is_enabled or not has_employee_link:
+		frappe.throw(
+			frappe._("Login is not allowed. Your User Login ID must be enabled and linked in Employee Details."),
+			frappe.AuthenticationError,
+		)
 
 
 def sync_user_permissions_on_user_update(doc, method=None):

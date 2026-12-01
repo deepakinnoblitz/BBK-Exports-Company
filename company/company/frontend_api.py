@@ -311,48 +311,11 @@ def get_doc_permissions(doctype):
 
 
 def get_or_create_employee_for_user(user_name):
-    """Retrieve or automatically map/create the Employee record for the given user."""
+    """Retrieve the Employee record explicitly linked to the given user."""
     if not user_name or user_name == "Guest":
         return None
 
-    emp = frappe.db.get_value("Employee", {"user": user_name}, ["name", "employee_name"], as_dict=True)
-    if emp:
-        return emp
-
-    if not frappe.db.exists("User", user_name):
-        return None
-
-    user_doc = frappe.get_doc("User", user_name)
-
-    if user_doc.email:
-        emp_name = frappe.db.get_value("Employee", {"email": user_doc.email}, "name") or \
-                   frappe.db.get_value("Employee", {"personal_email": user_doc.email}, "name")
-        if emp_name:
-            frappe.db.set_value("Employee", emp_name, "user", user_name)
-            return frappe.db.get_value("Employee", emp_name, ["name", "employee_name"], as_dict=True)
-
-    candidate_name = user_doc.full_name or user_doc.first_name
-    if candidate_name:
-        emp_name = frappe.db.get_value("Employee", {"employee_name": candidate_name}, "name")
-        if emp_name:
-            frappe.db.set_value("Employee", emp_name, "user", user_name)
-            return frappe.db.get_value("Employee", emp_name, ["name", "employee_name"], as_dict=True)
-
-    try:
-        display_name = user_doc.full_name or user_doc.first_name or user_name.split("@")[0]
-        email = user_doc.email or (user_name if "@" in user_name else f"{user_name}@localhost")
-        new_emp = frappe.get_doc({
-            "doctype": "Employee",
-            "employee_name": display_name,
-            "user": user_name,
-            "email": email,
-            "status": "Active"
-        })
-        new_emp.insert(ignore_permissions=True)
-        return {"name": new_emp.name, "employee_name": new_emp.employee_name}
-    except Exception as e:
-        frappe.log_error(f"Failed to auto-create Employee for user {user_name}: {e}", "Auto Create Employee")
-        return None
+    return frappe.db.get_value("Employee", {"user": user_name}, ["name", "employee_name"], as_dict=True)
 
 
 @frappe.whitelist()
