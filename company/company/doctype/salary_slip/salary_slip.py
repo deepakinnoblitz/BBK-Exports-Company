@@ -132,6 +132,12 @@ def parse_time_to_hours(val):
     return flt(val_str)
 
 
+def is_builtin_employee_type(emp_type=""):
+    """Return True only for the 4 built-in employee categories (Staff, Worker, North Indian, Driver)."""
+    emp_type_clean = (emp_type or "").lower().strip()
+    return any(k in emp_type_clean for k in ("staff", "worker", "north indian", "driver"))
+
+
 def get_category_setting(settings, fieldname, emp_type="", default=None):
     emp_type_clean = (emp_type or "").lower().strip()
     prefixes = []
@@ -591,6 +597,8 @@ def calculate_employee_pf(emp, earned_gross_salary, earned_basic_da, settings, p
         if rule_enabled in [0, "0", False]:
             return None
         enable_pf = cint(matched_rule.get("enable_auto_pf", 1))
+    elif not is_builtin_employee_type(emp_type):
+        return None
     else:
         enable_pf = cint(get_category_setting(settings, "enable_auto_pf", emp_type, default=1))
 
@@ -678,8 +686,10 @@ def calculate_employee_esi(emp, grand_gross_pay, earned_gross_salary, settings):
         if rule_enabled in [0, "0", False]:
             return None
         enable_esi = cint(matched_rule.get("enable_auto_esi", 1))
+    elif not is_builtin_employee_type(emp_type):
+        return None
     else:
-        enable_esi = cint(get_category_setting(settings, "enable_auto_esi", emp_type, default=1))
+        enable_esi = cint(get_category_setting(settings, "enable_auto_esi", emp_type, default=1)) if is_builtin_employee_type(emp_type) else 0
 
     if not enable_esi:
         return None
@@ -741,6 +751,8 @@ def calculate_professional_tax(gross_salary, pay_period_start, settings, employe
         configured_slabs = matched_other_rule.get("pt_slabs")
         frequency = matched_other_rule.get("pt_deduction_frequency") or "Half-Yearly Deduction"
         half_yearly_months_setting = matched_other_rule.get("pt_half_yearly_months") or "April, September"
+    elif not is_builtin_employee_type(emp_type):
+        return None
     else:
         enable_pt = cint(get_category_setting(settings, "enable_pt", emp_type, default=1))
         if not enable_pt:
@@ -934,13 +946,18 @@ def calculate_lwf(emp, gross_salary, pay_period_start, settings, employee_id=Non
     # Check category applicability
     emp_type = (emp.get("employee_type") if hasattr(emp, "get") else getattr(emp, "employee_type", "")) or ""
     emp_type_clean = emp_type.lower().strip()
-    
-    category_key = "workers"
+
+    if not is_builtin_employee_type(emp_type) and not get_matched_other_statutory_rule(settings, emp_type):
+        return 0.0, 0.0, False
+
+    category_key = ""
     if "staff" in emp_type_clean:
         if "non ctc" in emp_type_clean or "non-ctc" in emp_type_clean:
             category_key = "staff_non_ctc"
         else:
             category_key = "staff_ctc"
+    elif "worker" in emp_type_clean:
+        category_key = "workers"
     elif "north indian" in emp_type_clean:
         category_key = "north_indian"
     elif "driver" in emp_type_clean:
@@ -1838,8 +1855,14 @@ def preview_salary_slip(employee, start_date, end_date):
     canteen_entries = []
     canteen_meals_count = 0
     emp_id_val = getattr(emp, "employee_id", None) or (emp.get("employee_id") if isinstance(emp, dict) else "") or emp.name
-    enable_lunch = cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1))
-    enable_emp_canteen = cint(get_category_setting(settings, "enable_employee_canteen_deduction", emp_type, default=0))
+    _matched_stat = get_matched_other_statutory_rule(settings, emp_type)
+    _matched_empr = get_matched_other_employer_statutory_rule(settings, emp_type)
+    if is_builtin_employee_type(emp_type):
+        enable_lunch = cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1))
+        enable_emp_canteen = cint(get_category_setting(settings, "enable_employee_canteen_deduction", emp_type, default=0))
+    else:
+        enable_lunch = cint(_matched_empr.get("enable_lunch_allowance", 1)) if (_matched_empr and _matched_empr.get("enabled", 1) not in [0, "0", False]) else 0
+        enable_emp_canteen = cint(_matched_stat.get("enable_employee_canteen_deduction", 0)) if (_matched_stat and _matched_stat.get("enabled", 1) not in [0, "0", False]) else 0
     if (enable_emp_canteen or enable_lunch or getattr(settings, "custom_salary_component_rules", None)) and (frappe.db.table_exists("Canteen Entry") or frappe.db.exists("DocType", "Canteen Entry")):
         canteen_entries = frappe.db.sql(
             """
@@ -2061,6 +2084,13 @@ def preview_salary_slip(employee, start_date, end_date):
         emp_canteen_rate = flt(matched_stat_rule.get("employee_canteen_deduction_per_meal", 0.0)) if stat_rule_active else 0.0
         tea_component_name = (matched_stat_rule.get("tea_deduction_component") or "Tea Deduction").strip()
         canteen_component_name = (matched_stat_rule.get("canteen_deduction_component") or "Canteen Deduction").strip()
+    elif not is_builtin_employee_type(emp_type):
+        enable_emp_tea = 0
+        emp_tea_rate = 0.0
+        enable_emp_canteen = 0
+        emp_canteen_rate = 0.0
+        tea_component_name = "Tea Deduction"
+        canteen_component_name = "Canteen Deduction"
     else:
         enable_emp_tea = cint(get_category_setting(settings, "enable_employee_tea_deduction", emp_type, default=0))
         emp_tea_rate = flt(get_category_setting(settings, "employee_tea_deduction_per_day", emp_type, default=0.0))
@@ -2071,7 +2101,11 @@ def preview_salary_slip(employee, start_date, end_date):
     emp_tea_deduction = float(round(flt(present_days) * emp_tea_rate, 2)) if enable_emp_tea else 0.0
 
     # Fetch Canteen entries if canteen deduction or lunch allowance is enabled
-    enable_lunch = cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1))
+    if is_builtin_employee_type(emp_type):
+        enable_lunch = cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1))
+    else:
+        _matched_empr_lunch = get_matched_other_employer_statutory_rule(settings, emp_type)
+        enable_lunch = cint(_matched_empr_lunch.get("enable_lunch_allowance", 1)) if (_matched_empr_lunch and _matched_empr_lunch.get("enabled", 1) not in [0, "0", False]) else 0
     if not canteen_entries and (enable_emp_canteen or enable_lunch) and (frappe.db.table_exists("Canteen Entry") or frappe.db.exists("DocType", "Canteen Entry")):
         canteen_entries = frappe.db.sql(
             """
@@ -2148,7 +2182,7 @@ def preview_salary_slip(employee, start_date, end_date):
     matched_empr_rule = get_matched_other_employer_statutory_rule(settings, emp_type)
     empr_rule_active = matched_empr_rule and (matched_empr_rule.get("enabled", 1) not in [0, "0", False])
 
-    if matched_empr_rule and not empr_rule_active:
+    if (matched_empr_rule and not empr_rule_active) or (not matched_empr_rule and not is_builtin_employee_type(emp_type)):
         pf_rate = 0.0
         pf_admin_rate = 0.0
         edli_rate = 0.0
@@ -2664,18 +2698,39 @@ def get_salary_slip_with_details(name):
     else:
         pf_base_for_employer = earned_gross_salary
 
-    enable_bonus = cint(get_category_setting(settings, "enable_bonus_provision", emp_type, default=1))
-    bonus_rate = (flt(get_category_setting(settings, "bonus_provision_rate", emp_type, default=8.33)) / 100.0) if enable_bonus else 0.0
-    enable_el = cint(get_category_setting(settings, "enable_el_provision", emp_type, default=1))
-    el_days = flt(get_category_setting(settings, "el_provision_days_per_year", emp_type, default=15.6)) if enable_el else 0.0
-
-    is_staff = "staff" in (emp_type or "").lower()
-    tea_rate_default = 14.0 if is_staff else 5.0
-    tea_rate_val = get_category_setting(settings, "tea_allowance_per_day", emp_type, default=None)
-    if tea_rate_val is None or tea_rate_val == "":
-        tea_rate = tea_rate_default
+    _matched_empr_details = get_matched_other_employer_statutory_rule(settings, emp_type)
+    _empr_details_active = bool(_matched_empr_details and _matched_empr_details.get("enabled", 1) not in [0, "0", False])
+    if _matched_empr_details and not _empr_details_active:
+        enable_bonus = 0
+        bonus_rate = 0.0
+        enable_el = 0
+        el_days = 0.0
+        tea_rate = 0.0
+    elif _matched_empr_details:
+        enable_bonus = cint(_matched_empr_details.get("enable_bonus_provision", 1))
+        bonus_rate = (flt(_matched_empr_details.get("bonus_provision_rate", 8.33)) / 100.0) if enable_bonus else 0.0
+        enable_el = cint(_matched_empr_details.get("enable_el_provision", 1))
+        el_days = flt(_matched_empr_details.get("el_provision_days_per_year", 15.6)) if enable_el else 0.0
+        tea_rate = flt(_matched_empr_details.get("tea_allowance_per_day", 5.0))
+    elif not is_builtin_employee_type(emp_type):
+        enable_bonus = 0
+        bonus_rate = 0.0
+        enable_el = 0
+        el_days = 0.0
+        tea_rate = 0.0
     else:
-        tea_rate = flt(tea_rate_val)
+        enable_bonus = cint(get_category_setting(settings, "enable_bonus_provision", emp_type, default=1))
+        bonus_rate = (flt(get_category_setting(settings, "bonus_provision_rate", emp_type, default=8.33)) / 100.0) if enable_bonus else 0.0
+        enable_el = cint(get_category_setting(settings, "enable_el_provision", emp_type, default=1))
+        el_days = flt(get_category_setting(settings, "el_provision_days_per_year", emp_type, default=15.6)) if enable_el else 0.0
+
+        is_staff = "staff" in (emp_type or "").lower()
+        tea_rate_default = 14.0 if is_staff else 5.0
+        tea_rate_val = get_category_setting(settings, "tea_allowance_per_day", emp_type, default=None)
+        if tea_rate_val is None or tea_rate_val == "":
+            tea_rate = tea_rate_default
+        else:
+            tea_rate = flt(tea_rate_val)
 
     earnings_list = doc.earnings if hasattr(doc, "earnings") else []
     has_bonus_in_earnings = any(
@@ -2726,8 +2781,8 @@ def get_salary_slip_with_details(name):
         earned_ctc = flt(getattr(doc, "earned_ctc", 0.0)) or round(gross_val + total_employer_contrib, 2)
         total_monthly_ctc = flt(getattr(doc, "total_monthly_ctc", 0.0)) or round(earned_ctc + tea_expenses + lunch_expenses + bonus_provision + el_provision, 2)
 
-        enable_tea = 1 if tea_expenses > 0 else cint(get_category_setting(settings, "enable_tea_allowance", emp_type, default=1))
-        enable_lunch = 1 if (lunch_expenses > 0 or canteen_meals_count > 0) else cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1))
+        enable_tea = 1 if tea_expenses > 0 else (cint(get_category_setting(settings, "enable_tea_allowance", emp_type, default=1)) if is_builtin_employee_type(emp_type) else 0)
+        enable_lunch = 1 if (lunch_expenses > 0 or canteen_meals_count > 0) else (cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1)) if is_builtin_employee_type(emp_type) else 0)
 
         # Query canteen entries history for display purposes only
         canteen_entries = []
@@ -2752,7 +2807,7 @@ def get_salary_slip_with_details(name):
                 canteen_meals_count = sum(flt(e.get("meal_count") or 1) for e in canteen_entries)
     else:
         # Fallback dynamic calculation for legacy drafts that were saved before CTC implementation
-        enable_pf = cint(get_category_setting(settings, "enable_auto_pf", emp_type, default=1))
+        enable_pf = cint(get_category_setting(settings, "enable_auto_pf", emp_type, default=1)) if is_builtin_employee_type(emp_type) else 0
         pf_no = getattr(doc, "pf_number", None) or (emp.get("pf_number") if emp else None)
         has_pf_component = False
         if hasattr(doc, "deductions") and doc.deductions:
@@ -2794,7 +2849,7 @@ def get_salary_slip_with_details(name):
             pf_admin_charges = excel_round(pf_statutory_base * pf_admin_rate)
             edli_charges = excel_round(pf_statutory_base * edli_rate)
 
-        enable_esi = cint(get_category_setting(settings, "enable_auto_esi", emp_type, default=1))
+        enable_esi = cint(get_category_setting(settings, "enable_auto_esi", emp_type, default=1)) if is_builtin_employee_type(emp_type) else 0
         esi_no = getattr(doc, "esi_no", None) or (emp.get("esi_no") if emp else None)
         has_esi_component = False
         if hasattr(doc, "deductions") and doc.deductions:
@@ -2814,10 +2869,16 @@ def get_salary_slip_with_details(name):
             else:
                 employer_esi = excel_round(raw_employer_esi)
 
-        enable_tea = cint(get_category_setting(settings, "enable_tea_allowance", emp_type, default=1))
+        enable_tea = (
+            cint(_matched_empr_details.get("enable_tea_allowance", 1)) if _empr_details_active
+            else (cint(get_category_setting(settings, "enable_tea_allowance", emp_type, default=1)) if is_builtin_employee_type(emp_type) else 0)
+        )
         tea_expenses = float(round(present_days_val * tea_rate)) if enable_tea else 0.0
 
-        enable_lunch = cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1))
+        enable_lunch = (
+            cint(_matched_empr_details.get("enable_lunch_allowance", 1)) if _empr_details_active
+            else (cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1)) if is_builtin_employee_type(emp_type) else 0)
+        )
         lunch_rate_val = get_category_setting(settings, "lunch_allowance_per_meal", emp_type, default=None)
         if lunch_rate_val is None or lunch_rate_val == "":
             lunch_rate_val = get_category_setting(settings, "lunch_allowance_per_day", emp_type, default=None)
@@ -2905,32 +2966,32 @@ def get_salary_slip_with_details(name):
         "enable_employee_tea_deduction": (
             cint(matched_stat_rule.get("enable_employee_tea_deduction", 0))
             if (matched_stat_rule and matched_stat_rule.get("enabled", 1) not in [0, "0", False])
-            else cint(get_category_setting(settings, "enable_employee_tea_deduction", emp_type, default=0))
+            else (cint(get_category_setting(settings, "enable_employee_tea_deduction", emp_type, default=0)) if is_builtin_employee_type(emp_type) else 0)
         ),
         "employee_tea_rate": (
             flt(matched_stat_rule.get("employee_tea_deduction_per_day", 0.0))
             if (matched_stat_rule and matched_stat_rule.get("enabled", 1) not in [0, "0", False])
-            else flt(get_category_setting(settings, "employee_tea_deduction_per_day", emp_type, default=0.0))
+            else (flt(get_category_setting(settings, "employee_tea_deduction_per_day", emp_type, default=0.0)) if is_builtin_employee_type(emp_type) else 0.0)
         ),
         "employee_tea_deduction_per_day": (
             flt(matched_stat_rule.get("employee_tea_deduction_per_day", 0.0))
             if (matched_stat_rule and matched_stat_rule.get("enabled", 1) not in [0, "0", False])
-            else flt(get_category_setting(settings, "employee_tea_deduction_per_day", emp_type, default=0.0))
+            else (flt(get_category_setting(settings, "employee_tea_deduction_per_day", emp_type, default=0.0)) if is_builtin_employee_type(emp_type) else 0.0)
         ),
         "enable_employee_canteen_deduction": (
             cint(matched_stat_rule.get("enable_employee_canteen_deduction", 0))
             if (matched_stat_rule and matched_stat_rule.get("enabled", 1) not in [0, "0", False])
-            else cint(get_category_setting(settings, "enable_employee_canteen_deduction", emp_type, default=0))
+            else (cint(get_category_setting(settings, "enable_employee_canteen_deduction", emp_type, default=0)) if is_builtin_employee_type(emp_type) else 0)
         ),
         "employee_canteen_rate": (
             flt(matched_stat_rule.get("employee_canteen_deduction_per_meal", 0.0))
             if (matched_stat_rule and matched_stat_rule.get("enabled", 1) not in [0, "0", False])
-            else flt(get_category_setting(settings, "employee_canteen_deduction_per_meal", emp_type, default=0.0))
+            else (flt(get_category_setting(settings, "employee_canteen_deduction_per_meal", emp_type, default=0.0)) if is_builtin_employee_type(emp_type) else 0.0)
         ),
         "employee_canteen_deduction_per_meal": (
             flt(matched_stat_rule.get("employee_canteen_deduction_per_meal", 0.0))
             if (matched_stat_rule and matched_stat_rule.get("enabled", 1) not in [0, "0", False])
-            else flt(get_category_setting(settings, "employee_canteen_deduction_per_meal", emp_type, default=0.0))
+            else (flt(get_category_setting(settings, "employee_canteen_deduction_per_meal", emp_type, default=0.0)) if is_builtin_employee_type(emp_type) else 0.0)
         ),
         "tea_deduction_component": (
             (matched_stat_rule.get("tea_deduction_component") or "").strip()
