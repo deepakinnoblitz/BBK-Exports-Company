@@ -31,6 +31,35 @@ class Attendance(Document):
         self.sync_punches_data()
         self.calculate_working_hours()
 
+    def on_trash(self):
+        self.clear_biometric_logs_on_delete()
+
+    def clear_biometric_logs_on_delete(self):
+        """Clear Biometric Log rows when biometric-generated Attendance is deleted so re-syncing can recreate it."""
+        punch_log_names = [
+            p.biometric_log
+            for p in (self.get("punches") or [])
+            if getattr(p, "biometric_log", None)
+        ]
+
+        if self.manual and not punch_log_names:
+            return
+
+        if punch_log_names:
+            frappe.db.delete("Biometric Log", {"name": ["in", punch_log_names]})
+
+        if not self.manual and self.employee and self.attendance_date:
+            date_str = str(self.attendance_date)[:10]
+            frappe.db.sql(
+                """
+                DELETE FROM `tabBiometric Log`
+                WHERE employee = %s
+                  AND log_datetime >= %s
+                  AND log_datetime <= %s
+                """,
+                (self.employee, f"{date_str} 00:00:00", f"{date_str} 23:59:59"),
+            )
+
     def check_duplicate_attendance(self):
         existing_attendance = frappe.db.exists("Attendance", {
             "employee": self.employee,
