@@ -447,6 +447,8 @@ ignore_links_on_delete = ["Attendance Transfer Item", "Attendance Transfer"]
 # Authentication and authorization
 # --------------------------------
 
+on_login = "company.company.doctype.employee.employee.validate_employee_user_on_login"
+
 # auth_hooks = [
 # 	"company.auth.validate"
 # ]

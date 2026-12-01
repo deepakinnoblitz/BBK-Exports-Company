@@ -8,8 +8,15 @@ from frappe.utils import getdate
 class EmployeeShiftRoster(Document):
 	def validate(self):
 		self.validate_dates()
+		self.validate_shift_status()
 		self.fetch_employee_and_shift_details()
 		self.validate_conflicts()
+
+	def validate_shift_status(self):
+		if self.shift and (self.is_new() or self.has_value_changed("shift")):
+			shift_status = frappe.db.get_value("Shift", self.shift, "status")
+			if shift_status == "Inactive":
+				frappe.throw(f"Shift '{self.shift}' is Inactive and cannot be assigned.")
 
 	def validate_dates(self):
 		if not self.effective_from:
