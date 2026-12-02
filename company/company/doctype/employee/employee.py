@@ -341,13 +341,13 @@ class Employee(Document):
 
 
 def validate_employee_user_on_login(login_manager):
-	"""Ensure non-admin/HR users are enabled and linked to an Employee via Employee.user."""
+	"""Ensure users with the Employee role are enabled and linked to an Employee via Employee.user."""
 	user_name = getattr(login_manager, "user", None)
 	if not user_name or user_name in ("Administrator", "Guest"):
 		return
 
 	roles = frappe.get_roles(user_name)
-	if any(r in roles for r in ("System Manager", "HR", "HR Manager", "HR User")):
+	if "Employee" not in roles:
 		return
 
 	is_enabled = frappe.db.get_value("User", user_name, "enabled")
