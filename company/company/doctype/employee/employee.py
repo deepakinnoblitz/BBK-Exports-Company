@@ -340,14 +340,20 @@ class Employee(Document):
 		})
 
 
-def validate_employee_user_on_login(login_manager):
-	"""Ensure users with the Employee role are enabled and linked to an Employee via Employee.user."""
-	user_name = getattr(login_manager, "user", None)
+def _is_exempt_from_employee_login_check(user_name):
 	if not user_name or user_name in ("Administrator", "Guest"):
-		return
-
+		return True
 	roles = frappe.get_roles(user_name)
 	if "Employee" not in roles:
+		return True
+	if any(r in roles for r in ("System Manager", "HR", "HR Manager", "HR User")):
+		return True
+	return False
+
+
+def validate_employee_user_access(user_name):
+	"""Ensure users with the Employee role are enabled and linked to an Employee via Employee.user."""
+	if _is_exempt_from_employee_login_check(user_name):
 		return
 
 	is_enabled = frappe.db.get_value("User", user_name, "enabled")
@@ -355,6 +361,28 @@ def validate_employee_user_on_login(login_manager):
 	if not is_enabled or not has_employee_link:
 		frappe.throw(
 			frappe._("Login is not allowed. Your User Login ID must be enabled and linked in Employee Details."),
+			frappe.AuthenticationError,
+		)
+
+
+def validate_employee_user_on_login(login_manager):
+	"""Block login at post_login if an Employee-role user is disabled or unlinked."""
+	user_name = getattr(login_manager, "user", None)
+	validate_employee_user_access(user_name)
+
+
+def validate_employee_user_on_request():
+	"""Block active sessions if an Employee-role user becomes disabled or unlinked."""
+	user_name = getattr(frappe.session, "user", None)
+	if _is_exempt_from_employee_login_check(user_name):
+		return
+
+	is_enabled = frappe.db.get_value("User", user_name, "enabled")
+	has_employee_link = frappe.db.exists("Employee", {"user": user_name})
+	if not is_enabled or not has_employee_link:
+		frappe.sessions.clear_sessions(user=user_name, force=True)
+		frappe.throw(
+			frappe._("Session terminated. Your User Login ID must be enabled and linked in Employee Details."),
 			frappe.AuthenticationError,
 		)
 
