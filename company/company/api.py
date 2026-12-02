@@ -3942,6 +3942,72 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
             errors.append(f"Row {row_num}: Employee Type is required")
             continue
 
+        # Validate master links and select options before creating/updating Employee
+        row_validation_errors = []
+
+        def _resolve_master(doctype, raw_val, extra_field=None):
+            val = str(raw_val or "").strip()
+            if not val:
+                return ""
+            if frappe.db.exists(doctype, val):
+                return frappe.db.get_value(doctype, val, "name") or val
+            if extra_field:
+                found = frappe.db.get_value(doctype, {extra_field: val}, "name")
+                if found:
+                    return found
+            return None
+
+        master_validations = [
+            ("blood_group", "Blood Group", "Blood Group", "blood_group"),
+            ("department", "Department", "Department", None),
+            ("designation", "Designation", "Designation", "designation_name"),
+            ("employee_type", "Employee Type", "Employee Type", "employee_type"),
+            ("line_order", "Line Order", "Line Order", None),
+            ("shift", "Shift", "Shift", "shift_name"),
+            ("bus_travel_route", "Bus Travel Route", "Bus Travel Route", "route_name"),
+            ("qualification", "Qualification", "Qualification", "qualification"),
+            ("user", "User Login Email", "User", "email"),
+        ]
+        resolved_masters = {}
+        for field_key, label, doctype, extra_field in master_validations:
+            raw_val = str(row.get(field_key) or "").strip()
+            if raw_val:
+                resolved = _resolve_master(doctype, raw_val, extra_field)
+                if not resolved:
+                    row_validation_errors.append(f"{label} '{raw_val}' not found in Masters")
+                else:
+                    resolved_masters[field_key] = resolved
+
+        raw_point = str(row.get("bus_route_point") or "").strip()
+        if raw_point:
+            point_filters = {"point_name": raw_point}
+            if resolved_masters.get("bus_travel_route"):
+                point_filters["parent"] = resolved_masters["bus_travel_route"]
+            matched_point = frappe.db.get_value("Bus Route Point", point_filters, "point_name")
+            if not matched_point:
+                row_validation_errors.append(f"Bus Route Point '{raw_point}' not found in Masters")
+            else:
+                resolved_masters["bus_route_point"] = matched_point
+
+        select_validations = [
+            ("sex", "Gender", ["Male", "Female", "Other"]),
+            ("marital_status", "Marital Status", ["Single", "Married", "Other"]),
+            ("production_type", "Production Type", ["Production", "Non Production"]),
+        ]
+        resolved_selects = {}
+        for field_key, label, allowed in select_validations:
+            raw_val = str(row.get(field_key) or "").strip()
+            if raw_val:
+                matched_opt = next((opt for opt in allowed if opt.lower() == raw_val.lower()), None)
+                if not matched_opt:
+                    row_validation_errors.append(f"{label} '{raw_val}' not valid (allowed: {', '.join(allowed)})")
+                else:
+                    resolved_selects[field_key] = matched_opt
+
+        if row_validation_errors:
+            errors.append(f"Row {row_num} ({emp_doc_name}): " + "; ".join(row_validation_errors))
+            continue
+
         try:
             existing_name = None
             if frappe.db.exists("Employee", emp_doc_name):
@@ -3981,37 +4047,17 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
                 if parsed_dob:
                     doc.dob = parsed_dob
 
-            # Ensure master records exist for links
-            if "blood_group" in row and row["blood_group"]:
-                bg_val = str(row["blood_group"]).strip()
-                if bg_val and not frappe.db.exists("Blood Group", bg_val):
-                    try:
-                        bg_doc = frappe.new_doc("Blood Group")
-                        bg_doc.blood_group = bg_val
-                        bg_doc.flags.ignore_permissions = True
-                        bg_doc.insert()
-                        frappe.db.commit()
-                    except Exception:
-                        pass
-                doc.blood_group = bg_val
+            # Assign validated master links & select options
+            if "blood_group" in resolved_masters:
+                doc.blood_group = resolved_masters["blood_group"]
 
-            if "sex" in row and row["sex"]:
-                doc.sex = str(row["sex"]).strip()
-            if "marital_status" in row and row["marital_status"]:
-                doc.marital_status = str(row["marital_status"]).strip()
+            if "sex" in resolved_selects:
+                doc.sex = resolved_selects["sex"]
+            if "marital_status" in resolved_selects:
+                doc.marital_status = resolved_selects["marital_status"]
 
-            if "qualification" in row and row["qualification"]:
-                q_val = str(row["qualification"]).strip()
-                if q_val and not frappe.db.exists("Qualification", q_val):
-                    try:
-                        q_doc = frappe.new_doc("Qualification")
-                        q_doc.qualification = q_val
-                        q_doc.flags.ignore_permissions = True
-                        q_doc.insert()
-                        frappe.db.commit()
-                    except Exception:
-                        pass
-                doc.qualification = q_val
+            if "qualification" in resolved_masters:
+                doc.qualification = resolved_masters["qualification"]
 
             if "aadhar_number" in row and row["aadhar_number"]:
                 doc.aadhar_number = str(row["aadhar_number"]).strip()
@@ -4022,68 +4068,28 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
             if "city" in row and row["city"]:
                 doc.city = str(row["city"]).strip()
 
-            # Employment details & linked masters
-            if "department" in row and row["department"]:
-                dept_val = str(row["department"]).strip()
-                if dept_val and not frappe.db.exists("Department", dept_val):
-                    try:
-                        d_doc = frappe.new_doc("Department")
-                        d_doc.department_name = dept_val
-                        d_doc.flags.ignore_permissions = True
-                        d_doc.insert()
-                        frappe.db.commit()
-                    except Exception:
-                        pass
-                doc.department = dept_val
+            # Employment details & validated linked masters
+            if "department" in resolved_masters:
+                doc.department = resolved_masters["department"]
 
-            if "designation" in row and row["designation"]:
-                desig_val = str(row["designation"]).strip()
-                if desig_val and not frappe.db.exists("Designation", desig_val):
-                    try:
-                        des_doc = frappe.new_doc("Designation")
-                        des_doc.designation_name = desig_val
-                        des_doc.flags.ignore_permissions = True
-                        des_doc.insert()
-                        frappe.db.commit()
-                    except Exception:
-                        pass
-                doc.designation = desig_val
+            if "designation" in resolved_masters:
+                doc.designation = resolved_masters["designation"]
 
-            if "employee_type" in row and row["employee_type"]:
-                et_val = str(row["employee_type"]).strip()
-                if et_val and not frappe.db.exists("Employee Type", et_val):
-                    try:
-                        et_doc = frappe.new_doc("Employee Type")
-                        et_doc.employee_type = et_val
-                        et_doc.flags.ignore_permissions = True
-                        et_doc.insert()
-                        frappe.db.commit()
-                    except Exception:
-                        pass
-                doc.employee_type = et_val
+            if "employee_type" in resolved_masters:
+                doc.employee_type = resolved_masters["employee_type"]
 
-            if "production_type" in row and row["production_type"]:
-                doc.production_type = str(row["production_type"]).strip()
-            if "line_order" in row and row["line_order"]:
-                doc.line_order = str(row["line_order"]).strip()
+            if "production_type" in resolved_selects:
+                doc.production_type = resolved_selects["production_type"]
+            if "line_order" in resolved_masters:
+                doc.line_order = resolved_masters["line_order"]
 
-            if "shift" in row and row["shift"]:
-                sh_val = str(row["shift"]).strip()
-                if sh_val and not frappe.db.exists("Shift", sh_val):
-                    try:
-                        sh_doc = frappe.new_doc("Shift")
-                        sh_doc.shift_name = sh_val
-                        sh_doc.flags.ignore_permissions = True
-                        sh_doc.insert()
-                        frappe.db.commit()
-                    except Exception:
-                        pass
-                doc.shift = sh_val
+            if "shift" in resolved_masters:
+                doc.shift = resolved_masters["shift"]
 
-            if "bus_travel_route" in row and row["bus_travel_route"]:
-                doc.bus_travel_route = str(row["bus_travel_route"]).strip()
-            if "bus_route_point" in row and row["bus_route_point"]:
-                doc.bus_route_point = str(row["bus_route_point"]).strip()
+            if "bus_travel_route" in resolved_masters:
+                doc.bus_travel_route = resolved_masters["bus_travel_route"]
+            if "bus_route_point" in resolved_masters:
+                doc.bus_route_point = resolved_masters["bus_route_point"]
             if "date_of_joining" in row and row["date_of_joining"]:
                 parsed_doj = _parse_date(row["date_of_joining"])
                 if parsed_doj:
@@ -4101,8 +4107,8 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
 
             if "skip_probation" in row:
                 doc.skip_probation = 1 if str(row["skip_probation"]).strip().lower() in ("1", "true", "yes") else 0
-            if "user" in row and row["user"]:
-                doc.user = str(row["user"]).strip()
+            if "user" in resolved_masters:
+                doc.user = resolved_masters["user"]
 
             # Financial & Bank Details Mapping
             resolved_ba = None
