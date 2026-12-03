@@ -1922,9 +1922,16 @@ def save_employee_face_embedding(employee, face_descriptor=None, face_3d_landmar
 	if face_image and isinstance(face_image, str) and face_image.startswith("data:image"):
 		import base64
 		from frappe.utils.file_manager import save_file
+		if "," not in face_image:
+			frappe.throw("Invalid image data. Only JPG and PNG images are allowed.")
 		header, encoded = face_image.split(",", 1)
+		mime = header.split(";")[0].replace("data:", "").strip().lower()
+		allowed_mimes = {"image/jpeg": ".jpg", "image/jpg": ".jpg", "image/png": ".png"}
+		if mime not in allowed_mimes:
+			frappe.throw("Only JPG and PNG images are allowed.")
+		ext = allowed_mimes[mime]
 		file_data = base64.b64decode(encoded)
-		fname = f"face_{employee}_{frappe.utils.now_datetime().strftime('%Y%m%d%H%M%S')}.jpg"
+		fname = f"face_{employee}_{frappe.utils.now_datetime().strftime('%Y%m%d%H%M%S')}{ext}"
 		saved_file = save_file(fname, file_data, "Employee", employee, is_private=0)
 		update_values["face_enrolled_image"] = saved_file.file_url
 
