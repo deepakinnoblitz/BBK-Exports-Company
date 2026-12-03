@@ -259,8 +259,8 @@ def get_data(filters: dict | None) -> list[dict]:
 						r_to = getdate(r.effective_to) if r.effective_to else None
 						if r_from <= curr_date_ptr and (r_to is None or r_to >= curr_date_ptr):
 							resolved_shift = r.shift
-							source = "ROSTER"
 							assignment_type = r.assignment_type or "Manual"
+							source = "ROTATION" if assignment_type.lower() == "rotation" else "ROSTER"
 							reason = r.reason or ""
 							roster_name = r.name
 							break
@@ -276,6 +276,9 @@ def get_data(filters: dict | None) -> list[dict]:
 						if not sequences:
 							continue
 						rot_start = getdate(rot.start_date)
+						rot_end = getdate(rot.end_date) if rot.end_date else None
+						if rot_end and curr_date_ptr > rot_end:
+							continue
 						days_diff = (curr_date_ptr - rot_start).days
 						if days_diff < 0:
 							continue
