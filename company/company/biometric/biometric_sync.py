@@ -273,16 +273,80 @@ def sync_smartoffice_logs(from_datetime=None, to_datetime=None, sync_type="Manua
         raise e
 
 
+def _to_timedelta(t_val):
+    """Convert timedelta, datetime.time, or HH:MM[:SS] string to timedelta."""
+    if t_val is None or t_val == "":
+        return None
+    if isinstance(t_val, timedelta):
+        return t_val
+    if hasattr(t_val, "hour") and hasattr(t_val, "minute"):
+        return timedelta(hours=t_val.hour, minutes=t_val.minute, seconds=getattr(t_val, "second", 0))
+    parts = str(t_val).strip().split(":")
+    try:
+        h = int(parts[0])
+        m = int(parts[1]) if len(parts) > 1 else 0
+        s = int(float(parts[2])) if len(parts) > 2 else 0
+        return timedelta(hours=h, minutes=m, seconds=s)
+    except Exception:
+        return None
+
+
+def get_overnight_shift_window(employee, shift_date):
+    """
+    If employee's applicable shift on shift_date crosses midnight (end_time <= start_time),
+    return (window_start_dt, window_end_dt) spanning from shift_date into shift_date + 1.
+    Otherwise return None.
+    """
+    try:
+        from company.company.shift_roster_api import get_applicable_shift
+        d = getdate(shift_date)
+        shift_info = get_applicable_shift(employee, str(d))
+        details = (shift_info or {}).get("details") or {}
+        start_td = _to_timedelta(details.get("start_time"))
+        end_td = _to_timedelta(details.get("end_time"))
+        if start_td is None or end_td is None or end_td > start_td:
+            return None
+
+        day_start = datetime.combine(d, datetime.min.time())
+        next_day_start = day_start + timedelta(days=1)
+        shift_start_dt = day_start + start_td
+        shift_end_dt = next_day_start + end_td
+
+        win_start = max(day_start, shift_start_dt - timedelta(hours=4))
+        win_end = shift_end_dt + timedelta(hours=6)
+
+        next_info = get_applicable_shift(employee, str(d + timedelta(days=1)))
+        next_details = (next_info or {}).get("details") or {}
+        next_start_td = _to_timedelta(next_details.get("start_time"))
+        if next_start_td is not None:
+            next_win_start = next_day_start + next_start_td - timedelta(hours=4)
+            if next_win_start >= shift_end_dt:
+                win_end = min(win_end, next_win_start - timedelta(seconds=1))
+
+        return win_start, win_end
+    except Exception:
+        return None
+
+
 def process_punches_for_employee_dates(employee_date_pairs, sync_user="Administrator"):
     """
     Process punches for given (employee, date) pairs into Attendance documents.
+    Supports overnight shifts (crossing midnight) by pairing IN on day D with OUT on day D+1.
     Protects manual edits (manual == 1).
     Attribution: Assigns owner/modified_by according to sync_user.
     """
     total_processed = 0
     user_display = get_user_display_name(sync_user)
 
+    expanded_pairs = set()
     for employee, punch_date in employee_date_pairs:
+        d = getdate(punch_date)
+        expanded_pairs.add((employee, d))
+        prev_d = d - timedelta(days=1)
+        if get_overnight_shift_window(employee, prev_d):
+            expanded_pairs.add((employee, prev_d))
+
+    for employee, punch_date in sorted(expanded_pairs, key=lambda item: (item[0], item[1])):
         # Check if Attendance exists and whether it's marked as manual
         existing_attendance = frappe.db.get_value(
             "Attendance",
@@ -292,8 +356,20 @@ def process_punches_for_employee_dates(employee_date_pairs, sync_user="Administr
         )
 
         date_str = str(punch_date)
-        start_dt = f"{date_str} 00:00:00"
-        end_dt = f"{date_str} 23:59:59"
+        overnight_win = get_overnight_shift_window(employee, punch_date)
+        if overnight_win:
+            start_dt_obj, end_dt_obj = overnight_win
+            start_dt = start_dt_obj.strftime("%Y-%m-%d %H:%M:%S")
+            end_dt = end_dt_obj.strftime("%Y-%m-%d %H:%M:%S")
+        else:
+            prev_win = get_overnight_shift_window(employee, punch_date - timedelta(days=1))
+            if prev_win:
+                day_start = datetime.combine(punch_date, datetime.min.time())
+                effective_start = max(day_start, prev_win[1] + timedelta(seconds=1))
+                start_dt = effective_start.strftime("%Y-%m-%d %H:%M:%S")
+            else:
+                start_dt = f"{date_str} 00:00:00"
+            end_dt = f"{date_str} 23:59:59"
 
         # Fetch all biometric logs for this employee on this date
         logs = frappe.get_all(
