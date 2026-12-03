@@ -976,6 +976,8 @@ def download_import_template(doctype):
     ws.title = doctype[:30] # Excel sheet name limit
 
     header = csv_array[0]
+    if doctype == "Asset Assignment":
+        header = ["Asset ID" if h == "Asset" else h for h in header]
     phone_indices = [i for i, label in enumerate(header) if "(+91-)" in label]
 
     ws.append(header)
