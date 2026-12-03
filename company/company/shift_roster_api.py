@@ -934,26 +934,67 @@ def get_calendar_roster(start_date, end_date, employee=None, department=None):
 	start_dt = getdate(start_date)
 	end_dt = getdate(end_date)
 
+	month_holidays = frappe.db.sql(
+		"""
+		SELECT holiday_date, description
+		FROM `tabHolidays`
+		WHERE holiday_date BETWEEN %s AND %s
+		  AND (is_holiday = 1 OR (is_working_day = 0 AND LOWER(COALESCE(description, '')) NOT IN ('sunday', 'weekly off', '')))
+		""",
+		(start_dt.strftime("%Y-%m-%d"), end_dt.strftime("%Y-%m-%d")),
+		as_dict=True
+	)
+	holiday_map = {getdate(h.holiday_date): (h.description or "Holiday") for h in month_holidays}
+
 	events = []
 	curr = start_dt
 	while curr <= end_dt:
 		d_str = curr.strftime("%Y-%m-%d")
+		if curr in holiday_map:
+			events.append({
+				"id": f"holiday_{d_str}",
+				"title": holiday_map[curr],
+				"is_holiday": True,
+				"start": d_str,
+				"end": d_str,
+				"allDay": True,
+			})
+			curr += timedelta(days=1)
+			continue
+
+		wo_emitted = False
 		for emp in employees_data:
 			shift_info = get_applicable_shift(emp.name, d_str)
-			if shift_info and shift_info.get("shift"):
+			shift_id = shift_info.get("shift") if shift_info else None
+			if is_employee_weekly_off(emp.name, curr, shift_id):
+				if not wo_emitted:
+					events.append({
+						"id": f"wo_{d_str}",
+						"title": "Weekly Off",
+						"is_weekly_off": True,
+						"start": d_str,
+						"end": d_str,
+						"allDay": True,
+					})
+					wo_emitted = True
+				continue
+
+			if shift_info and shift_id:
 				timing_str = ""
 				meta = shift_info.get("details") or {}
 				st = meta.get("start_time")
 				et = meta.get("end_time")
 				if st and et:
-					timing_str = f" ({str(st)[:5]} - {str(et)[:5]})"
+					st_fmt = ":".join(str(st).split(":")[:2])
+					et_fmt = ":".join(str(et).split(":")[:2])
+					timing_str = f" ({st_fmt} - {et_fmt})"
 
 				events.append({
 					"id": f"{emp.name}_{d_str}",
 					"title": f"{emp.employee_name} - {shift_info['shift_name']}{timing_str}",
 					"employee": emp.name,
 					"employee_name": emp.employee_name,
-					"shift": shift_info["shift"],
+					"shift": shift_id,
 					"shift_name": shift_info["shift_name"],
 					"source": shift_info.get("source"),
 					"start": d_str,
