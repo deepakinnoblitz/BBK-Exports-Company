@@ -37,6 +37,7 @@
   "designation",
   "employee_type",
   "skill",
+  "skill_level",
   "production_type",
   "line_order",
   "shift",
@@ -325,6 +326,11 @@
    "in_standard_filter": 1,
    "label": "Skill",
    "options": "Skill"
+  },
+  {
+   "fieldname": "skill_level",
+   "fieldtype": "Data",
+   "label": "Skill Level"
   },
   {
    "fieldname": "production_type",

@@ -3038,16 +3038,18 @@ def get_weekly_present_absent_data(filter_type=None, from_date=None, to_date=Non
 
     # 4. Optimized Bulk Fetch
     present_counts_map = {}
+    half_day_counts_map = {}
     missing_counts_map = {}
     
     # We only fetch if start_date exists and range is reasonable
     if start_date <= end_date:
         if source == "Attendance":
-            # For Attendance source, count Present/Half Day and Missing statuses
+            # For Attendance source, count Present, Half Day, and Missing statuses separately
             attendance_data = frappe.db.sql("""
                 SELECT 
                     attendance_date,
-                    COUNT(CASE WHEN status IN ('Present', 'Half Day') THEN 1 END) as present_count,
+                    COUNT(CASE WHEN status = 'Present' THEN 1 END) as present_count,
+                    COUNT(CASE WHEN status = 'Half Day' THEN 1 END) as half_day_count,
                     COUNT(CASE WHEN status = 'Missing' THEN 1 END) as missing_count
                 FROM `tabAttendance`
                 WHERE attendance_date BETWEEN %s AND %s
@@ -3055,6 +3057,7 @@ def get_weekly_present_absent_data(filter_type=None, from_date=None, to_date=Non
                 GROUP BY attendance_date
             """, (start_date, end_date), as_dict=True)
             present_counts_map = {str(d.attendance_date): (d.present_count or 0) for d in attendance_data}
+            half_day_counts_map = {str(d.attendance_date): (d.half_day_count or 0) for d in attendance_data}
             missing_counts_map = {str(d.attendance_date): (d.missing_count or 0) for d in attendance_data}
         else: # Daily Log source
             # For Daily Log source, count unique employees per day
@@ -3065,6 +3068,7 @@ def get_weekly_present_absent_data(filter_type=None, from_date=None, to_date=Non
                 GROUP BY login_date
             """, (start_date, end_date), as_dict=True)
             present_counts_map = {str(d.login_date): d.count for d in daily_log_data}
+            half_day_counts_map = {}
             missing_counts_map = {}
 
     # 5. Generate Result Array
@@ -3086,13 +3090,15 @@ def get_weekly_present_absent_data(filter_type=None, from_date=None, to_date=Non
             continue
 
         present_count = present_counts_map.get(curr_date_str, 0)
+        half_day_count = half_day_counts_map.get(curr_date_str, 0)
         missing_count = missing_counts_map.get(curr_date_str, 0)
-        absent_count = max(0, total_active_employees - present_count - missing_count)
+        absent_count = max(0, total_active_employees - present_count - half_day_count - missing_count)
         
         result.append({
             "date": curr_date_str,
             "day": day_name,
             "present": present_count,
+            "half_day": half_day_count,
             "absent": absent_count,
             "missing": missing_count,
         })
@@ -5526,7 +5532,7 @@ def get_workforce_dashboard_analytics(date=None, from_date=None, to_date=None, s
 
     # 4. Fetch all active employees
     employees = frappe.db.sql("""
-        SELECT name, line_order, department, shift, skill, employee_type, designation
+        SELECT name, line_order, department, shift, skill, skill_level, employee_type, designation
         FROM `tabEmployee`
         WHERE status = 'Active'
     """, as_dict=True)
@@ -5613,21 +5619,23 @@ def get_workforce_dashboard_analytics(date=None, from_date=None, to_date=None, s
             "attendance_rate": rate
         })
 
-    # 3. Shift-Wise Analytics
+    # 3. Shift-Wise Analytics (Active Master Shifts only)
     raw_shifts = frappe.db.sql("""
         SELECT 
-            IFNULL(e.shift, 'General Shift') AS shift,
+            COALESCE(NULLIF(s.shift_name, ''), s.name) AS shift,
             COUNT(DISTINCT e.name) AS total,
             COUNT(DISTINCT CASE WHEN a.status IN ('Present', 'Half Day') THEN a.employee END) AS present,
             COUNT(DISTINCT CASE WHEN a.status = 'Missing' THEN a.employee END) AS missing,
             COUNT(DISTINCT CASE WHEN a.status = 'Absent' THEN a.employee END) AS absent
-        FROM `tabEmployee` e
+        FROM `tabShift` s
+        LEFT JOIN `tabEmployee` e ON e.shift = s.name
+            AND e.status = 'Active'
         LEFT JOIN `tabAttendance` a ON a.employee = e.name 
             AND a.attendance_date BETWEEN %s AND %s 
             AND a.docstatus != 2
-        WHERE e.status = 'Active'
-        GROUP BY e.shift
-        ORDER BY total DESC
+        WHERE s.status = 'Active'
+        GROUP BY s.name
+        ORDER BY total DESC, shift ASC
     """, (target_start, target_end), as_dict=True)
 
     shift_wise = []
@@ -5648,8 +5656,9 @@ def get_workforce_dashboard_analytics(date=None, from_date=None, to_date=None, s
 
     # 4. Workers Skill Matrix (Dynamic from Skill Master & Employee Skill History)
 
-    # 4.1. Fetch all active skills from Skill Master
+    # 4.1. Fetch all active skills and their defined levels from Skill Master
     master_skills_data = []
+    master_skill_levels = {}
     if frappe.db.table_exists("Skill"):
         master_skills_data = frappe.db.sql("""
             SELECT name, skill_name
@@ -5657,17 +5666,32 @@ def get_workforce_dashboard_analytics(date=None, from_date=None, to_date=None, s
             WHERE is_active = 1
             ORDER BY creation ASC
         """, as_dict=True)
+        if frappe.db.table_exists("Skill Level"):
+            level_rows = frappe.db.sql("""
+                SELECT parent, level_name
+                FROM `tabSkill Level`
+                WHERE parenttype = 'Skill' AND IFNULL(level_name, '') != ''
+                ORDER BY idx ASC
+            """, as_dict=True)
+            for lr in level_rows:
+                p = lr.get("parent")
+                ln = (lr.get("level_name") or "").strip()
+                if p and ln:
+                    master_skill_levels.setdefault(p, [])
+                    if ln not in master_skill_levels[p]:
+                        master_skill_levels[p].append(ln)
 
     master_skill_names = [s["name"] for s in master_skills_data if s.get("name")]
     if not master_skill_names:
         master_skill_names = ["Highly Skilled", "Skilled", "Semi Skilled", "Unskilled"]
 
-    # 4.2. Resolve each employee's effective skill on target_date using Employee Skill History
+    # 4.2. Resolve each employee's effective skill & level on target_date using Employee Skill History
     target_end_datetime = f"{target_end} 23:59:59"
     emp_history_skill = {}
+    emp_history_level = {}
     if frappe.db.table_exists("Employee Skill History"):
         history_rows = frappe.db.sql("""
-            SELECT employee, to_skill, changed_at
+            SELECT employee, to_skill, to_skill_level, changed_at
             FROM `tabEmployee Skill History`
             WHERE changed_at <= %s
             ORDER BY changed_at ASC
@@ -5675,30 +5699,28 @@ def get_workforce_dashboard_analytics(date=None, from_date=None, to_date=None, s
         for h in history_rows:
             emp_id = h.get("employee")
             to_sk = (h.get("to_skill") or "").strip()
+            to_lvl = (h.get("to_skill_level") or "").strip()
             if emp_id and to_sk:
                 emp_history_skill[emp_id] = to_sk
+                emp_history_level[emp_id] = to_lvl
+            elif emp_id and to_lvl:
+                emp_history_level[emp_id] = to_lvl
 
-    # 4.3. Gather all distinct skills from active workers
-    assigned_skills = set()
-    for emp in employees:
-        if emp.get("employee_type") == 'Workers' or emp.get("designation") == 'Workers':
-            eff_sk = emp_history_skill.get(emp["name"]) or (emp.get("skill") or "").strip()
-            if eff_sk:
-                assigned_skills.add(eff_sk)
-
-    # Ordered list of all skills: Master skills first, followed by any assigned skills
+    # 4.3. Only show Active Master Skills (do not include Inactive skills)
     all_skills = []
     for s in master_skill_names:
-        if s not in all_skills:
-            all_skills.append(s)
-    for s in sorted(list(assigned_skills)):
         if s not in all_skills and s != "Unassigned":
             all_skills.append(s)
+    active_skill_set = set(all_skills)
 
     # 4.4. Initialize counts and matrix maps
     total_workers = 0
     skill_counts = {s: 0 for s in all_skills}
     skill_counts["Unassigned"] = 0
+    skill_level_counts = {
+        s: {lvl: 0 for lvl in master_skill_levels.get(s, [])}
+        for s in all_skills
+    }
 
     line_matrix_map = {}
     for cl in all_active_canonical_lines:
@@ -5712,34 +5734,37 @@ def get_workforce_dashboard_analytics(date=None, from_date=None, to_date=None, s
     dept_matrix_map = {}
 
     for emp in employees:
-        if emp.get("employee_type") == 'Workers' or emp.get("designation") == 'Workers':
-            total_workers += 1
-            eff_sk = emp_history_skill.get(emp["name"]) or (emp.get("skill") or "").strip() or "Unassigned"
-            if eff_sk not in skill_counts:
-                skill_counts[eff_sk] = 0
-            skill_counts[eff_sk] += 1
+        total_workers += 1
+        raw_sk = emp_history_skill.get(emp["name"]) or (emp.get("skill") or "").strip()
+        eff_sk = raw_sk if raw_sk in active_skill_set else "Unassigned"
+        if emp["name"] in emp_history_skill:
+            eff_lvl = emp_history_level.get(emp["name"], "")
+        else:
+            eff_lvl = (emp.get("skill_level") or "").strip()
 
-            # Line matrix
-            eff_line = resolve_emp_line(emp["name"], emp.get("line_order"))
-            if eff_line and eff_line in line_matrix_map:
-                if eff_sk not in line_matrix_map[eff_line]:
-                    line_matrix_map[eff_line][eff_sk] = 0
-                line_matrix_map[eff_line][eff_sk] += 1
-                line_matrix_map[eff_line]["total"] += 1
+        skill_counts[eff_sk] += 1
 
-            # Department matrix
-            dept = (emp.get("department") or "").strip() or "Unassigned"
-            if dept not in dept_matrix_map:
-                dept_matrix_map[dept] = {
-                    "department": dept,
-                    "total": 0,
-                    **{s: 0 for s in all_skills},
-                    "Unassigned": 0
-                }
-            if eff_sk not in dept_matrix_map[dept]:
-                dept_matrix_map[dept][eff_sk] = 0
-            dept_matrix_map[dept][eff_sk] += 1
-            dept_matrix_map[dept]["total"] += 1
+        if eff_sk != "Unassigned" and eff_lvl:
+            skill_level_counts.setdefault(eff_sk, {})
+            skill_level_counts[eff_sk][eff_lvl] = skill_level_counts[eff_sk].get(eff_lvl, 0) + 1
+
+        # Line matrix
+        eff_line = resolve_emp_line(emp["name"], emp.get("line_order"))
+        if eff_line and eff_line in line_matrix_map:
+            line_matrix_map[eff_line][eff_sk] += 1
+            line_matrix_map[eff_line]["total"] += 1
+
+        # Department matrix
+        dept = (emp.get("department") or "").strip() or "Unassigned"
+        if dept not in dept_matrix_map:
+            dept_matrix_map[dept] = {
+                "department": dept,
+                "total": 0,
+                **{s: 0 for s in all_skills},
+                "Unassigned": 0
+            }
+        dept_matrix_map[dept][eff_sk] += 1
+        dept_matrix_map[dept]["total"] += 1
 
     line_skill_matrix = [line_matrix_map[cl] for cl in all_active_canonical_lines]
     dept_skill_matrix = sorted(list(dept_matrix_map.values()), key=lambda x: x["total"], reverse=True)
@@ -5751,10 +5776,16 @@ def get_workforce_dashboard_analytics(date=None, from_date=None, to_date=None, s
     for s in skills_for_overall:
         c = skill_counts.get(s, 0)
         pct = round((c / total_workers * 100), 1) if total_workers > 0 else 0
+        lvl_map = skill_level_counts.get(s, {})
+        ordered_lvls = list(master_skill_levels.get(s, []))
+        for extra_lvl in sorted(lvl_map.keys()):
+            if extra_lvl not in ordered_lvls:
+                ordered_lvls.append(extra_lvl)
         overall_skills.append({
             "skill": s,
             "count": c,
-            "percentage": pct
+            "percentage": pct,
+            "levels": [{"level": l, "count": lvl_map.get(l, 0)} for l in ordered_lvls],
         })
 
     summary_dict = {}
