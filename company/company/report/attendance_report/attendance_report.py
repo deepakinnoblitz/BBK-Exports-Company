@@ -129,7 +129,7 @@ def get_data(filters: dict | None) -> list[dict]:
 		if holiday_list_names:
 			holidays = frappe.get_all(
 				"Holidays",
-				fields=["parent", "holiday_date", "description", "is_working_day"],
+				fields=["parent", "holiday_date", "description", "is_working_day", "is_holiday"],
 				filters={
 					"parent": ["in", holiday_list_names],
 					"holiday_date": ["between", [from_date, to_date]]
@@ -137,7 +137,12 @@ def get_data(filters: dict | None) -> list[dict]:
 			)
 			
 			for h in holidays:
-				holiday_map[str(h.holiday_date)] = h
+				desc_lower = (h.description or "").strip().lower()
+				is_declared_holiday = bool(h.get("is_holiday")) or (
+					not h.is_working_day and desc_lower not in ("sunday", "weekly off", "")
+				)
+				if is_declared_holiday:
+					holiday_map[str(h.holiday_date)] = h
 
 		# 4. Gap Analysis
 		final_data = []
@@ -159,8 +164,25 @@ def get_data(filters: dict | None) -> list[dict]:
 				if emp.name in attendance_map and date_str in attendance_map[emp.name]:
 					row = attendance_map[emp.name][date_str]
 				
-				# Security employee specific weekly off check
-				elif is_security_employee(emp) and is_employee_weekly_off(emp, curr_date_ptr):
+				# Declared Public Holiday check
+				elif date_str in holiday_map:
+					h_record = holiday_map[date_str]
+					row = {
+						"attendance_date": curr_date_ptr,
+						"employee": emp.name,
+						"employee_name": emp.employee_name,
+						"status": "Holiday",
+						"in_time": None,
+						"out_time": None,
+						"working_hours_display": h_record.description or "Holiday",
+						"official_overtime": None,
+						"unofficial_overtime": None,
+						"name": "",
+						"manual": 0
+					}
+
+				# Per-employee Weekly Off check (matches Monthly Roster)
+				elif is_employee_weekly_off(emp, curr_date_ptr):
 					row = {
 						"attendance_date": curr_date_ptr,
 						"employee": emp.name,
@@ -174,59 +196,17 @@ def get_data(filters: dict | None) -> list[dict]:
 						"name": "",
 						"manual": 0
 					}
-
-				# If no attendance, check for Holiday (Global check)
-				elif date_str in holiday_map:
-					h_record = holiday_map[date_str]
-					# For security employees whose weekly-off is NOT Sunday, standard Sunday entries in holiday_map should NOT mark Sunday as Holiday
-					is_sec_working_sunday = (
-						is_security_employee(emp)
-						and curr_date_ptr.weekday() == 6
-						and not is_employee_weekly_off(emp, curr_date_ptr)
-						and "sunday" in (h_record.description or "").lower()
-					)
-					if not h_record.is_working_day and not is_sec_working_sunday:
-						row = {
-							"attendance_date": curr_date_ptr,
-							"employee": emp.name,
-							"employee_name": emp.employee_name,
-							"status": "Holiday",
-							"in_time": None,
-							"out_time": None,
-							"working_hours_display": h_record.description, # Show description here
-							"official_overtime": None,
-							"unofficial_overtime": None,
-							"name": "",
-							"manual": 0
-						}
-					elif is_sec_working_sunday and curr_date_ptr <= today:
-						row = {
-							"attendance_date": curr_date_ptr,
-							"employee": emp.name,
-							"employee_name": emp.employee_name,
-							"status": "Missing",
-							"in_time": None,
-							"out_time": None,
-							"working_hours_display": "00:00",
-							"official_overtime": None,
-							"unofficial_overtime": None,
-							"name": "",
-							"manual": 0
-						}
 				
-				# If still no row, check if Missing (Past/Today + Not Sunday?)
-				# Filter out weekends (Sunday) logic could go here if requested.
-				# For 'Missing', strict logic: non-attendance on non-holiday is Missing.
-				elif curr_date_ptr <= today:
-					# Simple check: If not found and not future, it's Missing
+				# Otherwise, no Attendance record -> Absent
+				else:
 					row = {
 						"attendance_date": curr_date_ptr,
 						"employee": emp.name,
 						"employee_name": emp.employee_name,
-						"status": "Missing",
+						"status": "Absent",
 						"in_time": None,
 						"out_time": None,
-						"working_hours_display": "00:00",
+						"working_hours_display": "0:00",
 						"official_overtime": None,
 						"unofficial_overtime": None,
 						"name": "",
