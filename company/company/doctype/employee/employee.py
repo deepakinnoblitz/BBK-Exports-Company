@@ -44,9 +44,48 @@ class Employee(Document):
 		self.validate_duplicate_components()
 		self.validate_status_and_dol()
 		self.validate_documents()
+		self.validate_image_fields()
 		self.validate_bus_route_point()
 		self.validate_unique_user()
 		self.calculate_totals()
+
+	def validate_image_fields(self):
+		import base64
+		from frappe.utils.file_manager import save_file
+
+		allowed_mimes = {
+			"image/jpeg": ".jpg",
+			"image/jpg": ".jpg",
+			"image/png": ".png",
+		}
+		allowed_exts = (".jpg", ".jpeg", ".png")
+
+		for fieldname in ("profile_picture", "face_enrolled_image"):
+			val = getattr(self, fieldname, None)
+			if not val or not isinstance(val, str):
+				continue
+			val = val.strip()
+			if not val:
+				continue
+
+			if val.startswith("data:image/"):
+				if "," not in val:
+					frappe.throw(frappe._("Invalid image data. Only JPG and PNG images are allowed."))
+				header, encoded = val.split(",", 1)
+				mime = header.split(";")[0].replace("data:", "").strip().lower()
+				if mime not in allowed_mimes:
+					frappe.throw(frappe._("Only JPG and PNG images are allowed."))
+				ext = allowed_mimes[mime]
+				file_data = base64.b64decode(encoded)
+				prefix = "face" if fieldname == "face_enrolled_image" else "profile"
+				target_name = self.name or self.employee_id or "employee"
+				fname = f"{prefix}_{target_name}_{frappe.utils.now_datetime().strftime('%Y%m%d%H%M%S')}{ext}"
+				saved_file = save_file(fname, file_data, "Employee", target_name, is_private=0)
+				setattr(self, fieldname, saved_file.file_url)
+			else:
+				clean_path = val.split("?", 1)[0].split("#", 1)[0].lower()
+				if not clean_path.endswith(allowed_exts):
+					frappe.throw(frappe._("Only JPG and PNG images (.jpg, .jpeg, .png) are allowed."))
 
 	def validate_bus_route_point(self):
 		if self.bus_travel_route and not self.bus_route_point:
