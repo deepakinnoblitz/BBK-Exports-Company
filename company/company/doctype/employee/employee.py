@@ -130,14 +130,16 @@ class Employee(Document):
 		user_name = frappe.db.get_value("User", user, "full_name") or user
 
 		if not old_doc:
-			# If this is newly created and has skill, create initial log entry
-			if self.skill:
+			# If this is newly created and has skill or skill_level, create initial log entry
+			if self.skill or self.skill_level:
 				frappe.get_doc({
 					"doctype": "Employee Skill History",
 					"employee": self.name,
 					"employee_name": self.employee_name,
 					"from_skill": None,
+					"from_skill_level": None,
 					"to_skill": self.skill,
+					"to_skill_level": self.skill_level,
 					"changed_by": user,
 					"changed_by_name": user_name,
 					"changed_at": frappe.utils.now_datetime(),
@@ -159,18 +161,23 @@ class Employee(Document):
 				}).insert(ignore_permissions=True)
 			return
 
-		# 1. Track Skill Change
-		if (old_doc.skill or "") != (self.skill or ""):
+		# 1. Track Skill / Skill Level Change
+		skill_changed = (old_doc.skill or "") != (self.skill or "")
+		level_changed = (old_doc.skill_level or "") != (self.skill_level or "")
+		if skill_changed or level_changed:
+			default_reason = "Skill updated" if skill_changed else "Skill Level updated"
 			frappe.get_doc({
 				"doctype": "Employee Skill History",
 				"employee": self.name,
 				"employee_name": self.employee_name,
 				"from_skill": old_doc.skill,
+				"from_skill_level": old_doc.skill_level,
 				"to_skill": self.skill,
+				"to_skill_level": self.skill_level,
 				"changed_by": user,
 				"changed_by_name": user_name,
 				"changed_at": frappe.utils.now_datetime(),
-				"reason": getattr(self.flags, "skill_change_reason", None) or "Skill updated"
+				"reason": getattr(self.flags, "skill_change_reason", None) or default_reason
 			}).insert(ignore_permissions=True)
 
 		# 2. Track Salary Change

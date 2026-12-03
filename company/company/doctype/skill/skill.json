@@ -8,7 +8,9 @@
  "field_order": [
   "skill_name",
   "is_active",
-  "description"
+  "description",
+  "levels_section",
+  "levels"
  ],
  "fields": [
   {
@@ -31,6 +33,17 @@
    "fieldname": "description",
    "fieldtype": "Small Text",
    "label": "Description"
+  },
+  {
+   "fieldname": "levels_section",
+   "fieldtype": "Section Break",
+   "label": "Skill Levels"
+  },
+  {
+   "fieldname": "levels",
+   "fieldtype": "Table",
+   "label": "Skill Levels",
+   "options": "Skill Level"
   }
  ],
  "grid_page_length": 50,

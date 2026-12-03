@@ -3965,6 +3965,7 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
             ("line_order", "Line Order", "Line Order", None),
             ("shift", "Shift", "Shift", "shift_name"),
             ("bus_travel_route", "Bus Travel Route", "Bus Travel Route", "route_name"),
+            ("skill", "Skill", "Skill", "skill_name"),
             ("qualification", "Qualification", "Qualification", "qualification"),
             ("user", "User Login Email", "User", "email"),
         ]
@@ -3988,6 +3989,17 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
                 row_validation_errors.append(f"Bus Route Point '{raw_point}' not found in Masters")
             else:
                 resolved_masters["bus_route_point"] = matched_point
+
+        raw_skill_level = str(row.get("skill_level") or "").strip()
+        if raw_skill_level:
+            level_filters = {"level_name": raw_skill_level}
+            if resolved_masters.get("skill"):
+                level_filters["parent"] = resolved_masters["skill"]
+            matched_level = frappe.db.get_value("Skill Level", level_filters, "level_name")
+            if not matched_level:
+                row_validation_errors.append(f"Skill Level '{raw_skill_level}' not found in Masters")
+            else:
+                resolved_masters["skill_level"] = matched_level
 
         select_validations = [
             ("sex", "Gender", ["Male", "Female", "Other"]),
@@ -4090,6 +4102,10 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
                 doc.bus_travel_route = resolved_masters["bus_travel_route"]
             if "bus_route_point" in resolved_masters:
                 doc.bus_route_point = resolved_masters["bus_route_point"]
+            if "skill" in resolved_masters:
+                doc.skill = resolved_masters["skill"]
+            if "skill_level" in resolved_masters:
+                doc.skill_level = resolved_masters["skill_level"]
             if "date_of_joining" in row and row["date_of_joining"]:
                 parsed_doj = _parse_date(row["date_of_joining"])
                 if parsed_doj:
