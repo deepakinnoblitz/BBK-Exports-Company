@@ -9,7 +9,9 @@
   "employee",
   "employee_name",
   "from_skill",
+  "from_skill_level",
   "to_skill",
+  "to_skill_level",
   "changed_by",
   "changed_by_name",
   "changed_at",
@@ -40,13 +42,24 @@
    "options": "Skill"
   },
   {
+   "fieldname": "from_skill_level",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "From Skill Level"
+  },
+  {
    "fieldname": "to_skill",
    "fieldtype": "Link",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "To Skill",
-   "options": "Skill",
-   "reqd": 1
+   "options": "Skill"
+  },
+  {
+   "fieldname": "to_skill_level",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "To Skill Level"
   },
   {
    "fieldname": "changed_by",
