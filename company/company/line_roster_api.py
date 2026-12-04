@@ -500,14 +500,30 @@ def preview_bulk_assign_lines(employees, line_order, effective_from, effective_t
 
 	preview_items = []
 	conflict_count = 0
+	new_line_meta = get_line_metadata(line_order) or {}
+	new_line_label = new_line_meta.get("line_name") or line_order
 
 	for emp_id in employees:
 		emp = frappe.db.get_value("Employee", emp_id, ["name", "employee_name", "department", "designation", "line_order"], as_dict=1)
 		if not emp:
 			continue
 
-		conflicts = check_roster_conflict(emp_id, effective_from, effective_to)
-		has_conflict = len(conflicts) > 0
+		applicable = get_applicable_line(emp.name, effective_from)
+		current_line_id = (applicable.get("line_order") if applicable else None) or emp.line_order
+		current_line_label = (applicable.get("line_name") if applicable else None) or (
+			(get_line_metadata(current_line_id) or {}).get("line_name") if current_line_id else None
+		) or current_line_id
+
+		is_same_line = bool(current_line_id and current_line_id == line_order)
+		if is_same_line:
+			conflicts = []
+			has_conflict = False
+		else:
+			conflicts = check_roster_conflict(emp_id, effective_from, effective_to)
+			has_conflict = len(conflicts) > 0 or bool(current_line_id and current_line_id != line_order)
+			if has_conflict and not conflicts:
+				conflicts = [{"name": "DEFAULT", "line_order": current_line_id}]
+
 		if has_conflict:
 			conflict_count += 1
 
@@ -517,10 +533,13 @@ def preview_bulk_assign_lines(employees, line_order, effective_from, effective_t
 			"department": emp.department,
 			"designation": emp.designation,
 			"current_default_line": emp.line_order,
+			"current_line": current_line_label or "",
 			"new_line": line_order,
+			"new_line_name": new_line_label,
 			"effective_from": effective_from,
 			"effective_to": effective_to,
 			"assigned_days_count": len(dates_to_assign),
+			"is_same_line": is_same_line,
 			"has_conflict": has_conflict,
 			"conflicts": conflicts
 		})
@@ -557,8 +576,17 @@ def bulk_assign_lines(employees, line_order, effective_from, effective_to, assig
 
 	for emp_id in employees:
 		try:
+			applicable = get_applicable_line(emp_id, effective_from)
+			emp_default_line = frappe.db.get_value("Employee", emp_id, "line_order")
+			current_line_id = (applicable.get("line_order") if applicable else None) or emp_default_line
+
+			if current_line_id and current_line_id == line_order:
+				skipped_count += 1
+				continue
+
 			conflicts = check_roster_conflict(emp_id, effective_from, effective_to)
-			if conflicts:
+			has_different_line = bool(current_line_id and current_line_id != line_order)
+			if conflicts or has_different_line:
 				if override_conflicts:
 					for c in conflicts:
 						c_is_face = (
