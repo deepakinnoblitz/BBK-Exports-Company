@@ -88,7 +88,10 @@
   "cl_cycle_period",
   "cl_allocated",
   "cl_taken",
-  "cl_balance"
+  "cl_balance",
+  "is_edited",
+  "absent_days",
+  "holiday_working_days"
  ],
  "fields": [
   {
@@ -633,6 +636,25 @@
    "fieldtype": "Check",
    "label": "LWF Eligible",
    "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "is_edited",
+   "fieldtype": "Check",
+   "label": "Is Edited",
+   "read_only": 1
+  },
+  {
+   "fieldname": "absent_days",
+   "fieldtype": "Float",
+   "label": "Absent Days",
+   "precision": "1"
+  },
+  {
+   "fieldname": "holiday_working_days",
+   "fieldtype": "Float",
+   "label": "Days Worked",
+   "precision": "1"
   }
  ],
  "grid_page_length": 50,

@@ -2531,6 +2531,363 @@ def preview_salary_slip(employee, start_date, end_date):
 
 
 @frappe.whitelist()
+def recalculate_salary_slip_edit(employee, start_date, end_date, earnings=None, deductions=None, attendance_overrides=None):
+    """
+    Dedicated recalculation function for Salary Slip Edit:
+    - Applies LOP deduction ONLY to Standard Components (standard_amount > 0).
+    - Excludes Casual Leave Payout / Leave Encashment / non-standard components from LOP deduction.
+    - Recalculates Overtime, Employee Statutory Deductions (PF, ESI, PT), Employer Contributions,
+      Provisions, Earned CTC, Total Monthly CTC, Gross Pay, and Net Pay.
+    """
+    if isinstance(earnings, str):
+        earnings = json.loads(earnings) if earnings else []
+    if isinstance(deductions, str):
+        deductions = json.loads(deductions) if deductions else []
+    if isinstance(attendance_overrides, str):
+        attendance_overrides = json.loads(attendance_overrides) if attendance_overrides else {}
+
+    earnings = earnings or []
+    deductions = deductions or []
+    attendance_overrides = attendance_overrides or {}
+
+    start_date = getdate(start_date)
+    end_date = getdate(end_date)
+    settings = frappe.get_single("HRMS Settings")
+    emp = frappe.get_doc("Employee", employee)
+    emp_type = (emp.get("employee_type") or "").lower()
+    emp_id_val = emp.get("employee_id") or emp.name
+
+    working_days = flt(attendance_overrides.get("total_working_days") or 26.0)
+    if working_days <= 0:
+        working_days = 26.0
+    lop_days = max(0.0, flt(attendance_overrides.get("lop_days") or 0.0))
+    present_days = flt(attendance_overrides.get("no_of_present_days") or 0.0)
+    total_ot_hours = round(flt(attendance_overrides.get("total_overtime_hours") or 0.0), 2)
+    payable_factor = max(0.0, working_days - lop_days) / working_days
+
+    # 1. Earnings: Apply LOP deduction ONLY to Standard Components (exclude Casual Leave Payout)
+    updated_earnings = []
+    std_gross_total = 0.0
+    std_basic_da = 0.0
+    ot_row_idx = None
+
+    for item in earnings:
+        row = dict(item)
+        c_name = (row.get("component_name") or row.get("salary_component") or "").strip()
+        lower_name = c_name.lower()
+        std_val = flt(row.get("standard_amount") or 0)
+
+        if "overtime" in lower_name or "ot amount" in lower_name or lower_name == "ot":
+            ot_row_idx = len(updated_earnings)
+            updated_earnings.append(row)
+            continue
+
+        is_cl_payout = "casual leave payout" in lower_name or "leave encashment" in lower_name
+        if std_val > 0 and not is_cl_payout:
+            row["amount"] = excel_round(std_val * payable_factor)
+            std_gross_total += std_val
+            if any(k in lower_name for k in ["basic", "da", "dearness"]):
+                std_basic_da += std_val
+        else:
+            row["amount"] = excel_round(flt(row.get("amount") or 0))
+
+        updated_earnings.append(row)
+
+    if std_gross_total <= 0:
+        std_gross_total = flt(emp.total_earnings)
+    if std_basic_da <= 0:
+        std_basic_da = std_gross_total
+
+    ot_amount = calculate_overtime_pay(emp, std_gross_total, total_ot_hours, settings, basic_salary=std_basic_da)
+    if ot_row_idx is not None:
+        updated_earnings[ot_row_idx]["amount"] = ot_amount
+    elif ot_amount > 0:
+        updated_earnings.append({
+            "component_name": "Overtime Pay (OT)",
+            "salary_component": "Overtime Pay (OT)",
+            "type": "Earning",
+            "standard_amount": 0.0,
+            "amount": ot_amount,
+        })
+
+    earned_gross_salary = excel_round(sum(
+        flt(e.get("amount")) for e in updated_earnings
+        if not any(k in (e.get("component_name") or e.get("salary_component") or "").lower() for k in ["overtime", "ot amount", "attendance bonus", "tea"])
+        and (e.get("component_name") or e.get("salary_component") or "").lower().strip() != "ot"
+    ))
+    earned_basic_da = excel_round(sum(
+        flt(e.get("amount")) for e in updated_earnings
+        if any(k in (e.get("component_name") or e.get("salary_component") or "").lower() for k in ["basic", "da", "dearness"])
+    ))
+    grand_gross_pay = excel_round(sum(flt(e.get("amount")) for e in updated_earnings))
+
+    # 2. Employee Statutory Deductions
+    pt_amount = calculate_professional_tax(grand_gross_pay, start_date, settings, employee=emp.name, emp_doc=emp)
+    emp_pf = calculate_employee_pf(emp, earned_gross_salary, earned_basic_da, settings, prorated_earnings=updated_earnings)
+    emp_esi = calculate_employee_esi(emp, grand_gross_pay, earned_gross_salary, settings)
+
+    matched_stat_rule = get_matched_other_statutory_rule(settings, emp_type)
+    pf_comp_name = (matched_stat_rule.get("pf_deduction_component") if matched_stat_rule else None) or get_category_setting(settings, "pf_deduction_component", emp_type, default="PF") or "PF"
+    esi_comp_name = (matched_stat_rule.get("esi_deduction_component") if matched_stat_rule else None) or get_category_setting(settings, "esi_deduction_component", emp_type, default="ESI") or "ESI"
+    pt_comp_name = get_category_setting(settings, "pt_deduction_component", emp_type, default="Prof.Tax") or "Prof.Tax"
+
+    updated_deductions = []
+    has_pf = False
+    has_esi = False
+    has_pt = False
+
+    for item in deductions:
+        row = dict(item)
+        c_name = (row.get("component_name") or row.get("salary_component") or "").strip()
+        lower_name = c_name.lower()
+
+        if any(k in lower_name for k in ["provident fund", "pf", "epf"]) and "employer" not in lower_name and "admin" not in lower_name:
+            has_pf = True
+            if emp_pf is not None:
+                row["amount"] = emp_pf
+        elif ("esi" in lower_name or "esic" in lower_name) and "employer" not in lower_name:
+            has_esi = True
+            if emp_esi is not None:
+                row["amount"] = emp_esi
+        elif any(k in lower_name for k in ["professional tax", "prof.tax", "prof tax"]) or lower_name == "pt":
+            has_pt = True
+            row["amount"] = pt_amount
+        else:
+            row["amount"] = excel_round(flt(row.get("amount") or 0))
+
+        updated_deductions.append(row)
+
+    if not has_pf and emp_pf and flt(emp_pf) > 0:
+        updated_deductions.append({"component_name": pf_comp_name, "salary_component": pf_comp_name, "type": "Deduction", "standard_amount": 0.0, "amount": emp_pf})
+    if not has_esi and emp_esi and flt(emp_esi) > 0:
+        updated_deductions.append({"component_name": esi_comp_name, "salary_component": esi_comp_name, "type": "Deduction", "standard_amount": 0.0, "amount": emp_esi})
+    if not has_pt and pt_amount and flt(pt_amount) > 0:
+        updated_deductions.append({"component_name": pt_comp_name, "salary_component": pt_comp_name, "type": "Deduction", "standard_amount": 0.0, "amount": pt_amount})
+
+    total_deductions = excel_round(sum(flt(d.get("amount")) for d in updated_deductions))
+    grand_net_pay = excel_round(grand_gross_pay - total_deductions)
+    lop_amount = excel_round(std_gross_total * (lop_days / working_days)) if working_days else 0.0
+
+    tentative_net = max(0.0, grand_net_pay)
+    _emp_lwf, empr_lwf, _is_lwf_eligible = calculate_lwf(
+        emp, grand_gross_pay, start_date, settings,
+        employee_id=emp.name, prorated_earnings=updated_earnings, net_pay=tentative_net
+    )
+
+    # 3. Employer Statutory Contributions & CTC
+    matched_empr_rule = get_matched_other_employer_statutory_rule(settings, emp_type)
+    empr_rule_active = matched_empr_rule and (matched_empr_rule.get("enabled", 1) not in [0, "0", False])
+
+    if (matched_empr_rule and not empr_rule_active) or (not matched_empr_rule and not is_builtin_employee_type(emp_type)):
+        pf_rate = pf_admin_rate = edli_rate = esi_rate = 0.0
+        employer_pf_ceiling = employer_max_pf = esi_ceiling = 0.0
+        enable_bonus = enable_el = 0
+        bonus_rate = el_days = 0.0
+        admin_edli_basis = "Statutory PF Wage (Capped at Ceiling)"
+        admin_edli_gross_pct = 0.0
+        enable_tea = enable_lunch = 0
+        tea_rate = lunch_rate = 0.0
+    elif matched_empr_rule:
+        pf_rate = flt(matched_empr_rule.get("employer_pf_rate", 12.0)) / 100.0
+        pf_admin_rate = flt(matched_empr_rule.get("pf_admin_rate", 0.5)) / 100.0
+        edli_rate = flt(matched_empr_rule.get("edli_rate", 0.5)) / 100.0
+        esi_rate = flt(matched_empr_rule.get("employer_esi_rate", 3.25)) / 100.0
+        employer_pf_ceiling = flt(matched_empr_rule.get("employer_pf_wage_ceiling", 15000.0))
+        employer_max_pf = flt(matched_empr_rule.get("employer_pf_max_amount", employer_pf_ceiling * pf_rate if employer_pf_ceiling > 0 else 1800.0))
+        esi_ceiling = flt(matched_empr_rule.get("esi_wage_ceiling", 21000.0))
+        enable_bonus = cint(matched_empr_rule.get("enable_bonus_provision", 1))
+        bonus_rate = (flt(matched_empr_rule.get("bonus_provision_rate", 8.33)) / 100.0) if enable_bonus else 0.0
+        enable_el = cint(matched_empr_rule.get("enable_el_provision", 1))
+        el_days = flt(matched_empr_rule.get("el_provision_days_per_year", 15.6)) if enable_el else 0.0
+        admin_edli_basis = matched_empr_rule.get("pf_admin_edli_basis") or "Statutory PF Wage (Capped at Ceiling)"
+        admin_edli_gross_pct = flt(matched_empr_rule.get("pf_admin_edli_gross_percent", 100.0))
+        enable_tea = cint(matched_empr_rule.get("enable_tea_allowance", 1))
+        tea_rate = flt(matched_empr_rule.get("tea_allowance_per_day", 5.0))
+        enable_lunch = cint(matched_empr_rule.get("enable_lunch_allowance", 1))
+        lunch_rate = flt(matched_empr_rule.get("lunch_allowance_per_meal", 50.0))
+    else:
+        pf_rate = flt(get_category_setting(settings, "employer_pf_rate", emp_type, default=12.0)) / 100.0
+        pf_admin_rate = flt(get_category_setting(settings, "pf_admin_rate", emp_type, default=0.5)) / 100.0
+        edli_rate = flt(get_category_setting(settings, "edli_rate", emp_type, default=0.5)) / 100.0
+        esi_rate = flt(get_category_setting(settings, "employer_esi_rate", emp_type, default=3.25)) / 100.0
+        employer_pf_ceiling = flt(get_category_setting(settings, "employer_pf_wage_ceiling", emp_type, default=(get_category_setting(settings, "pf_wage_ceiling", emp_type, default=15000.0))))
+        employer_max_pf = flt(get_category_setting(settings, "employer_pf_max_amount", emp_type, default=(employer_pf_ceiling * pf_rate if employer_pf_ceiling > 0 else 1800.0)))
+        esi_ceiling = flt(get_category_setting(settings, "esi_wage_ceiling", emp_type, default=21000.0))
+        enable_bonus = cint(get_category_setting(settings, "enable_bonus_provision", emp_type, default=1))
+        bonus_rate = (flt(get_category_setting(settings, "bonus_provision_rate", emp_type, default=8.33)) / 100.0) if enable_bonus else 0.0
+        enable_el = cint(get_category_setting(settings, "enable_el_provision", emp_type, default=1))
+        el_days = flt(get_category_setting(settings, "el_provision_days_per_year", emp_type, default=15.6)) if enable_el else 0.0
+        admin_edli_basis = None
+        admin_edli_gross_pct = None
+        enable_tea = None
+        tea_rate = None
+        enable_lunch = None
+        lunch_rate = None
+
+    pf_basis_raw = get_category_setting(settings, "pf_wage_basis", emp_type)
+    selected_pf_components = []
+    if pf_basis_raw:
+        if isinstance(pf_basis_raw, list):
+            selected_pf_components = [str(x).strip().lower() for x in pf_basis_raw if str(x).strip()]
+        elif isinstance(pf_basis_raw, str):
+            try:
+                parsed = json.loads(pf_basis_raw)
+                if isinstance(parsed, list):
+                    selected_pf_components = [str(x).strip().lower() for x in parsed if str(x).strip()]
+            except Exception:
+                if pf_basis_raw.strip() == "Earned Basic + DA":
+                    selected_pf_components = ["basic pay", "da", "basic", "dearness"]
+
+    if selected_pf_components and updated_earnings:
+        pf_base_for_employer = sum(
+            flt(e.get("amount")) for e in updated_earnings
+            if (
+                (e.get("component_name") or e.get("salary_component") or "").lower().strip() in selected_pf_components
+                or any(sc in (e.get("component_name") or e.get("salary_component") or "").lower() for sc in selected_pf_components)
+            )
+        )
+    elif pf_basis_raw == "Earned Basic + DA":
+        pf_base_for_employer = earned_basic_da
+    else:
+        pf_base_for_employer = earned_gross_salary
+
+    enable_pf = cint(get_category_setting(settings, "enable_auto_pf", emp_type, default=1))
+    if matched_stat_rule:
+        enable_pf = cint(matched_stat_rule.get("enable_auto_pf", 1))
+
+    if not enable_pf or pf_rate <= 0:
+        employer_pf = pf_admin_charges = edli_charges = 0.0
+    else:
+        if employer_pf_ceiling > 0 and pf_base_for_employer >= employer_pf_ceiling:
+            employer_pf = float(round(employer_max_pf))
+        else:
+            employer_pf = float(round(pf_base_for_employer * pf_rate))
+
+        if not admin_edli_basis:
+            is_ctc_staff = "ctc" in (emp_type or "").lower() and "non" not in (emp_type or "").lower()
+            admin_edli_basis = get_category_setting(settings, "pf_admin_edli_basis", emp_type, default=None)
+            if is_ctc_staff or not admin_edli_basis:
+                if not is_ctc_staff and ("non ctc" in (emp_type or "").lower() or "non-ctc" in (emp_type or "").lower()):
+                    admin_edli_basis = "Percentage of Gross Salary"
+                else:
+                    admin_edli_basis = "Statutory PF Wage (Capped at Ceiling)"
+
+        if admin_edli_basis == "Percentage of Gross Salary":
+            gross_pct = admin_edli_gross_pct if admin_edli_gross_pct is not None else flt(get_category_setting(settings, "pf_admin_edli_gross_percent", emp_type))
+            pf_statutory_base = round(flt(grand_gross_pay) * (gross_pct / 100.0), 2)
+        elif admin_edli_basis == "Actual PF Wage (Uncapped)":
+            pf_statutory_base = pf_base_for_employer
+        else:
+            admin_cap = employer_pf_ceiling if employer_pf_ceiling > 0 else 15000.0
+            pf_statutory_base = min(pf_base_for_employer, admin_cap)
+
+        pf_admin_charges = excel_round(pf_statutory_base * pf_admin_rate)
+        edli_charges = excel_round(pf_statutory_base * edli_rate)
+
+    enable_esi = cint(get_category_setting(settings, "enable_auto_esi", emp_type, default=1))
+    if matched_stat_rule:
+        enable_esi = cint(matched_stat_rule.get("enable_auto_esi", 1))
+
+    if not enable_esi or esi_rate <= 0 or (esi_ceiling > 0 and earned_gross_salary > esi_ceiling and grand_gross_pay > esi_ceiling):
+        employer_esi = 0.0
+    else:
+        esi_rounding = get_category_setting(settings, "esi_rounding_method", emp_type, default="Round Up to Next Rupee (ROUNDUP / CEIL)")
+        raw_employer_esi = flt(grand_gross_pay) * esi_rate
+        if "Round Up" in esi_rounding or "ROUNDUP" in esi_rounding or "CEIL" in esi_rounding:
+            employer_esi = float(math.ceil(raw_employer_esi))
+        else:
+            employer_esi = excel_round(raw_employer_esi)
+
+    if enable_tea is None:
+        is_staff = "staff" in (emp_type or "").lower()
+        enable_tea = cint(get_category_setting(settings, "enable_tea_allowance", emp_type, default=1))
+        tea_rate_val = get_category_setting(settings, "tea_allowance_per_day", emp_type, default=None)
+        tea_rate = (14.0 if is_staff else 5.0) if (tea_rate_val is None or tea_rate_val == "") else flt(tea_rate_val)
+    tea_expenses = float(round(flt(present_days) * tea_rate)) if enable_tea else 0.0
+
+    if enable_lunch is None:
+        enable_lunch = cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1))
+        lunch_rate_val = get_category_setting(settings, "lunch_allowance_per_meal", emp_type, default=None)
+        if lunch_rate_val is None or lunch_rate_val == "":
+            lunch_rate_val = get_category_setting(settings, "lunch_allowance_per_day", emp_type, default=None)
+        lunch_rate = flt(lunch_rate_val) if (lunch_rate_val is not None and lunch_rate_val != "") else 50.0
+
+    canteen_meals_count = 0
+    if enable_lunch and (frappe.db.table_exists("Canteen Entry") or frappe.db.exists("DocType", "Canteen Entry")):
+        canteen_entries = frappe.db.sql(
+            """
+            SELECT meal_count
+            FROM `tabCanteen Entry`
+            WHERE (employee = %s OR employee = %s)
+              AND canteen_date BETWEEN %s AND %s
+            """,
+            (emp.name, emp_id_val, start_date, end_date),
+            as_dict=True
+        )
+        canteen_meals_count = sum(flt(e.get("meal_count") or 1) for e in canteen_entries)
+    lunch_expenses = float(round(canteen_meals_count * lunch_rate)) if enable_lunch else 0.0
+
+    earned_ctc = round(grand_gross_pay + employer_pf + pf_admin_charges + edli_charges + employer_esi + empr_lwf, 2)
+    total_employer_contrib = round(employer_pf + pf_admin_charges + edli_charges + employer_esi + empr_lwf, 2)
+
+    has_bonus_in_earnings = any(
+        "bonus" in ((e.get("component_name") or e.get("salary_component") or "").lower())
+        for e in updated_earnings
+        if "attendance" not in ((e.get("component_name") or e.get("salary_component") or "").lower())
+    )
+    has_el_in_earnings = any(
+        any(k in ((e.get("component_name") or e.get("salary_component") or "").lower()) for k in ["earned leave", "el"])
+        for e in updated_earnings
+    )
+
+    if has_bonus_in_earnings or "staff" in emp_type:
+        bonus_provision = 0.0
+    else:
+        bonus_provision = float(round(earned_gross_salary * bonus_rate)) if enable_bonus else 0.0
+
+    if has_el_in_earnings or "staff" in emp_type:
+        el_provision = 0.0
+    else:
+        el_provision = float(round((earned_gross_salary / 26.0) * (el_days / 12.0))) if (enable_el and working_days) else 0.0
+
+    total_monthly_ctc = round(earned_ctc + tea_expenses + lunch_expenses + bonus_provision + el_provision, 2)
+
+    return {
+        "earnings": updated_earnings,
+        "deductions": updated_deductions,
+        "gross_pay": grand_gross_pay,
+        "grand_gross_pay": grand_gross_pay,
+        "lop_amount": lop_amount,
+        "total_deductions": total_deductions,
+        "grand_net_pay": grand_net_pay,
+        "ot_amount": ot_amount,
+        "pt_amount": pt_amount,
+        "employer_pf": employer_pf,
+        "pf_admin_charges": pf_admin_charges,
+        "edli_charges": edli_charges,
+        "employer_esi": employer_esi,
+        "employer_lwf": empr_lwf,
+        "total_employer_contribution": total_employer_contrib,
+        "bonus_provision": bonus_provision,
+        "el_provision": el_provision,
+        "tea_expenses": tea_expenses,
+        "lunch_expenses": lunch_expenses,
+        "lunch_rate": lunch_rate,
+        "lunch_count": canteen_meals_count,
+        "canteen_meals_count": canteen_meals_count,
+        "earned_ctc": earned_ctc,
+        "total_monthly_ctc": total_monthly_ctc,
+        "total_ctc": total_monthly_ctc,
+        "employer_pf_rate": round(pf_rate * 100.0, 2),
+        "pf_admin_rate": round(pf_admin_rate * 100.0, 2),
+        "edli_rate": round(edli_rate * 100.0, 2),
+        "employer_esi_rate": round(esi_rate * 100.0, 2),
+        "bonus_provision_rate": round(bonus_rate * 100.0, 2) if enable_bonus else 0.0,
+        "el_provision_days_per_year": el_days if enable_el else 0.0,
+    }
+
+
+@frappe.whitelist()
 def get_salary_slip_with_details(name):
     """
     Fetch Salary Slip document and enrich it with dynamic Employee details (like bank info)
@@ -3260,30 +3617,39 @@ def get_salary_slip_with_details(name):
     else:
         lop_days = unpaid_leave_days
 
-    # Preserve saved doc snapshot if present
+    # Preserve saved doc snapshot if present (especially when edited via Is Edited flag)
+    is_edited = bool(cint(getattr(doc, "is_edited", 0)))
     saved_lop_days = getattr(doc, "lop_days", None)
-    if saved_lop_days is not None and saved_lop_days != "" and flt(saved_lop_days) > 0:
+    if is_edited and saved_lop_days is not None and saved_lop_days != "":
+        lop_days = flt(saved_lop_days)
+    elif saved_lop_days is not None and saved_lop_days != "" and flt(saved_lop_days) > 0:
         lop_days = flt(saved_lop_days)
     elif lop_days == 0 and flt(getattr(doc, "unpaid_leave_days", 0)) > 0:
         lop_days = flt(doc.unpaid_leave_days)
     elif lop_days == 0 and flt(getattr(doc, "no_of_leave", 0)) > 0:
         lop_days = flt(doc.no_of_leave)
 
+    def _saved_or_calc(field_name, calc_val):
+        val = getattr(doc, field_name, None)
+        if is_edited and val is not None and val != "":
+            return flt(val)
+        return calc_val
+
     res["days_breakdown"] = days_breakdown
     res["leave_calc_source"] = leave_calc_source
-    res["absent_days"] = total_absent_days
-    res["no_of_paid_leave"] = paid_leave_days
+    res["absent_days"] = _saved_or_calc("absent_days", total_absent_days)
+    res["no_of_paid_leave"] = _saved_or_calc("no_of_paid_leave", paid_leave_days)
     res["no_of_comp_off"] = comp_off_days
-    res["no_of_leave"] = getattr(doc, "no_of_leave", None) if (getattr(doc, "no_of_leave", None) is not None and flt(getattr(doc, "no_of_leave", 0)) > 0) else unpaid_leave_days
-    res["unpaid_leave_days"] = getattr(doc, "unpaid_leave_days", None) if (getattr(doc, "unpaid_leave_days", None) is not None and flt(getattr(doc, "unpaid_leave_days", 0)) > 0) else unpaid_leave_days
+    res["no_of_leave"] = _saved_or_calc("no_of_leave", getattr(doc, "no_of_leave", None) if (getattr(doc, "no_of_leave", None) is not None and flt(getattr(doc, "no_of_leave", 0)) > 0) else unpaid_leave_days)
+    res["unpaid_leave_days"] = _saved_or_calc("unpaid_leave_days", getattr(doc, "unpaid_leave_days", None) if (getattr(doc, "unpaid_leave_days", None) is not None and flt(getattr(doc, "unpaid_leave_days", 0)) > 0) else unpaid_leave_days)
     res["lop_days"] = lop_days
-    res["holiday_count"] = len(holiday_dates)
+    res["holiday_count"] = _saved_or_calc("holiday_count", len(holiday_dates))
     res["non_working_count"] = len(non_working_dates)
     res["holidays_details"] = holidays_details
     res["non_working_days_details"] = non_working_days_details
-    res["holiday_working_days"] = len(working_dates) if holiday_list else (total_days - len(holiday_dates))
-    res["actual_present_days"] = present_days
-    res["physical_attendance_days"] = physical_attendance_days
+    res["holiday_working_days"] = _saved_or_calc("holiday_working_days", len(working_dates) if holiday_list else (total_days - len(holiday_dates)))
+    res["actual_present_days"] = _saved_or_calc("actual_present_days", present_days)
+    res["physical_attendance_days"] = _saved_or_calc("physical_attendance_days", physical_attendance_days)
 
     # Attach dynamic or stored leave balances
     leave_details_raw = getattr(doc, "leave_details", None)
@@ -3494,6 +3860,8 @@ def save_salary_slip(doc):
             doc["docstatus"] = 0
 
     salary_slip_doc = frappe.get_doc(doc)
+    if doc_name and frappe.db.exists("Salary Slip", doc_name):
+        salary_slip_doc.is_edited = 1
     if salary_slip_doc.docstatus == 2:
         salary_slip_doc.docstatus = 0
     salary_slip_doc.flags.ignore_validate_update_after_submit = True
