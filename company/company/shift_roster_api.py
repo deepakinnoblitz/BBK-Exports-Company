@@ -81,6 +81,76 @@ def is_employee_weekly_off(employee_id_or_doc, target_date, shift_id=None):
 	return target_d.weekday() == wo_weekday
 
 
+def get_holiday_context_for_range(start_date, end_date):
+	"""
+	Fetch assigned Holiday Lists for the months overlapping [start_date, end_date].
+	Returns:
+	  - assigned_months: set of (year, month_int) tuples that have a Holiday List
+	  - holiday_map: dict {date_obj: description} for Holidays (is_holiday=1)
+	  - hl_week_off_dates: set of date_obj marked as Week Off (is_working_day=0, is_holiday=0)
+	"""
+	start_d = getdate(start_date)
+	end_d = getdate(end_date)
+	years = list(range(start_d.year, end_d.year + 1))
+
+	holiday_lists = frappe.get_all(
+		"Holiday List",
+		fields=["name", "year", "month_year"],
+		filters={"year": ["in", years]},
+	)
+	assigned_months = set()
+	hl_names = []
+	for hl in holiday_lists:
+		if hl.year and hl.month_year:
+			assigned_months.add((cint(hl.year), cint(hl.month_year)))
+			hl_names.append(hl.name)
+
+	holiday_map = {}
+	hl_week_off_dates = set()
+	if hl_names:
+		rows = frappe.get_all(
+			"Holidays",
+			fields=["holiday_date", "description", "is_holiday", "is_working_day"],
+			filters={
+				"parent": ["in", hl_names],
+				"holiday_date": ["between", [start_d.strftime("%Y-%m-%d"), end_d.strftime("%Y-%m-%d")]],
+			},
+		)
+		for h in rows:
+			hd = getdate(h.holiday_date)
+			if (hd.year, hd.month) not in assigned_months:
+				continue
+			if cint(h.is_holiday) == 1:
+				holiday_map[hd] = (h.description or "").strip() or "Holiday"
+			elif cint(h.is_working_day) == 0:
+				desc = (h.description or "").strip()
+				if desc.lower() not in ("sunday", "weekly off", "week off", ""):
+					holiday_map[hd] = desc
+				else:
+					hl_week_off_dates.add(hd)
+
+	return assigned_months, holiday_map, hl_week_off_dates
+
+
+def is_date_weekly_off_for_emp(emp, d_obj, assigned_months, hl_week_off_dates):
+	"""
+	Determine if d_obj is a Week Off for emp:
+	- If no Holiday List is assigned to (d_obj.year, d_obj.month), return False.
+	- If Employee.weekly_off is configured to a custom weekday (non-Sunday), use that weekday.
+	- Otherwise use dates marked as Week Off in the assigned Holiday List (or Sunday if weekly_off == 'Sunday').
+	"""
+	if (d_obj.year, d_obj.month) not in assigned_months:
+		return False
+
+	emp_wo = (emp.get("weekly_off") or "").strip().lower() if hasattr(emp, "get") else (getattr(emp, "weekly_off", "") or "").strip().lower()
+	if emp_wo in WEEKDAY_NAME_TO_INT:
+		if emp_wo != "sunday":
+			return d_obj.weekday() == WEEKDAY_NAME_TO_INT[emp_wo]
+		return d_obj in hl_week_off_dates or d_obj.weekday() == 6
+
+	return d_obj in hl_week_off_dates
+
+
 # ----------------------------------------------------------------------
 # 1. CENTRAL SHIFT RESOLVER
 # ----------------------------------------------------------------------
@@ -613,9 +683,9 @@ def bulk_assign_shifts(employees, shift, effective_from, effective_to, assignmen
 # ----------------------------------------------------------------------
 
 @frappe.whitelist()
-def get_monthly_roster(month=None, year=None, department=None, employee=None, search=None, start=0, limit=50):
+def get_monthly_roster(month=None, year=None, department=None, employee=None, search=None, start=0, limit=50, from_date=None, to_date=None):
 	"""
-	Returns workforce shift roster matrix: all employees as rows, month days as columns.
+	Returns workforce shift roster matrix: all employees as rows, date range days as columns.
 	Supports pagination (start, limit) and search for high-performance instant rendering.
 	"""
 	m = cint(month)
@@ -630,43 +700,40 @@ def get_monthly_roster(month=None, year=None, department=None, employee=None, se
 	if limit <= 0:
 		limit = 50
 
-	num_days = calendar.monthrange(y, m)[1]
-	start_date = date(y, m, 1)
-	end_date = date(y, m, num_days)
+	if from_date and to_date:
+		start_date = getdate(from_date)
+		end_date = getdate(to_date)
+		if end_date < start_date:
+			end_date = start_date
+	else:
+		num_days = calendar.monthrange(y, m)[1]
+		start_date = date(y, m, 1)
+		end_date = date(y, m, num_days)
 
 	start_str = start_date.strftime("%Y-%m-%d")
 	end_str = end_date.strftime("%Y-%m-%d")
 
-	# 1. Pre-fetch Holidays for the month once (declared public holidays only, not Sundays / weekly offs)
-	month_holidays = frappe.db.sql(
-		"""
-		SELECT holiday_date, description
-		FROM `tabHolidays`
-		WHERE holiday_date BETWEEN %s AND %s
-		  AND (is_holiday = 1 OR (is_working_day = 0 AND LOWER(COALESCE(description, '')) NOT IN ('sunday', 'weekly off', '')))
-		""",
-		(start_str, end_str),
-		as_dict=True
-	)
-	holiday_map = {getdate(h.holiday_date): (h.description or "Holiday") for h in month_holidays}
+	# 1. Pre-fetch Holiday Lists & Holidays for the date range
+	assigned_months, holiday_map, hl_week_off_dates = get_holiday_context_for_range(start_date, end_date)
 
-	# 2. Generate Days list for the month
+	# 2. Generate Days list for the date range
 	days_list = []
-	for day_idx in range(1, num_days + 1):
-		d = date(y, m, day_idx)
+	d = start_date
+	while d <= end_date:
 		d_str = d.strftime("%Y-%m-%d")
-		is_wo = d.weekday() == 6
+		is_wo = ((d.year, d.month) in assigned_months) and (d in hl_week_off_dates)
 		is_h = d in holiday_map
 		h_name = holiday_map.get(d, "")
 
 		days_list.append({
 			"date": d_str,
-			"day": day_idx,
+			"day": d.day,
 			"day_name": d.strftime("%a"),
 			"is_weekend": is_wo,
 			"is_holiday": is_h,
 			"holiday_name": h_name
 		})
+		d += timedelta(days=1)
 
 	# 3. Build Employee Filters
 	emp_filters = {"status": "Active"}
@@ -824,7 +891,7 @@ def get_monthly_roster(month=None, year=None, department=None, employee=None, se
 				if (r_to is None and d_obj >= r_from) or (r_to is not None and r_from <= d_obj <= r_to):
 					assigned_roster = r
 
-			is_emp_wo = is_employee_weekly_off(emp, d_obj, emp.shift)
+			is_emp_wo = is_date_weekly_off_for_emp(emp, d_obj, assigned_months, hl_week_off_dates)
 
 			if assigned_roster:
 				s_name = assigned_roster.shift
@@ -930,21 +997,15 @@ def get_calendar_roster(start_date, end_date, employee=None, department=None):
 		else:
 			emp_filters["name"] = employee
 
-	employees_data = frappe.db.get_all("Employee", filters=emp_filters, fields=["name", "employee_name", "shift"])
+	employees_data = frappe.db.get_all(
+		"Employee",
+		filters=emp_filters,
+		fields=["name", "employee_name", "shift", "weekly_off", "date_of_joining"],
+	)
 	start_dt = getdate(start_date)
 	end_dt = getdate(end_date)
 
-	month_holidays = frappe.db.sql(
-		"""
-		SELECT holiday_date, description
-		FROM `tabHolidays`
-		WHERE holiday_date BETWEEN %s AND %s
-		  AND (is_holiday = 1 OR (is_working_day = 0 AND LOWER(COALESCE(description, '')) NOT IN ('sunday', 'weekly off', '')))
-		""",
-		(start_dt.strftime("%Y-%m-%d"), end_dt.strftime("%Y-%m-%d")),
-		as_dict=True
-	)
-	holiday_map = {getdate(h.holiday_date): (h.description or "Holiday") for h in month_holidays}
+	assigned_months, holiday_map, hl_week_off_dates = get_holiday_context_for_range(start_dt, end_dt)
 
 	events = []
 	curr = start_dt
@@ -964,9 +1025,11 @@ def get_calendar_roster(start_date, end_date, employee=None, department=None):
 
 		wo_emitted = False
 		for emp in employees_data:
+			if emp.date_of_joining and curr < getdate(emp.date_of_joining):
+				continue
 			shift_info = get_applicable_shift(emp.name, d_str)
 			shift_id = shift_info.get("shift") if shift_info else None
-			if is_employee_weekly_off(emp.name, curr, shift_id):
+			if is_date_weekly_off_for_emp(emp, curr, assigned_months, hl_week_off_dates):
 				if not wo_emitted:
 					events.append({
 						"id": f"wo_{d_str}",
