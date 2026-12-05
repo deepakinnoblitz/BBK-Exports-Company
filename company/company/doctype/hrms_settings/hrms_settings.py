@@ -66,6 +66,68 @@ def get_public_branding() -> dict[str, str]:
 	}
 
 
+def get_email_branding() -> dict[str, str]:
+	"""Return absolute logo URL, company name, and HTML snippets for emails."""
+	branding = get_public_branding()
+	company_name = branding["company_name"] or DEFAULT_COMPANY_NAME
+	app_logo = branding["app_logo"]
+	logo_url = frappe.utils.get_url(app_logo) if app_logo else ""
+	escaped_name = frappe.utils.escape_html(company_name)
+	escaped_logo = frappe.utils.escape_html(logo_url)
+
+	logo_img_html = (
+		f'<img src="{escaped_logo}" alt="{escaped_name}" '
+		'style="max-height: 36px; max-width: 140px; width: auto; display: inline-block; vertical-align: middle;" />'
+		if logo_url
+		else ""
+	)
+
+	brand_bar_html = (
+		'<div style="background: #ffffff; padding: 14px 24px; border-bottom: 1px solid #e5e7eb; text-align: center;">'
+		f'{logo_img_html}'
+		f'<span style="font-size: 16px; font-weight: 700; color: #111827; vertical-align: middle; margin-left: {"10px" if logo_img_html else "0"};">{escaped_name}</span>'
+		'</div>'
+	)
+
+	return {
+		"company_name": company_name,
+		"app_logo": app_logo,
+		"logo_url": logo_url,
+		"logo_img_html": logo_img_html,
+		"brand_bar_html": brand_bar_html,
+	}
+
+
+def get_welcome_email_subject() -> str:
+	"""Return branded Welcome Email subject for Frappe's welcome_email hook."""
+	branding = get_email_branding()
+	return _("Welcome to {0}").format(branding["company_name"])
+
+
+def ensure_hr_website_settings_permission():
+	"""Grant HR role read/write permission on Website Settings if not already present."""
+	try:
+		from frappe.permissions import add_permission, update_permission_property
+
+		if not frappe.db.exists("Role", "HR"):
+			return
+		existing = frappe.get_all(
+			"Custom DocPerm",
+			filters={"parent": "Website Settings", "role": "HR", "permlevel": 0},
+			fields=["name", "read", "write"],
+			limit=1,
+		)
+		if not existing:
+			add_permission("Website Settings", "HR", 0)
+		update_permission_property("Website Settings", "HR", 0, "read", 1)
+		update_permission_property("Website Settings", "HR", 0, "write", 1)
+	except Exception:
+		frappe.log_error(
+			message=frappe.get_traceback(),
+			title="Failed to ensure HR permission on Website Settings",
+		)
+
+
 class HRMSSettings(Document):
 	"""Single DocType storing organization branding and HRMS configuration."""
 
@@ -73,6 +135,33 @@ class HRMSSettings(Document):
 		self._validate_company_name()
 		self._validate_and_publish_app_logo()
 		self._validate_tds_settings()
+
+	def on_update(self):
+		self._sync_website_settings_branding()
+
+	def _sync_website_settings_branding(self):
+		"""Sync Company Name and Application Logo to Website Settings for Welcome & system emails."""
+		try:
+			ws = frappe.get_single("Website Settings")
+			company_name = (self.company_name or "").strip() or DEFAULT_COMPANY_NAME
+			app_logo = (self.app_logo or "").strip()
+			ws.app_name = company_name
+			if app_logo:
+				ws.app_logo = app_logo
+				escaped_name = frappe.utils.escape_html(company_name)
+				escaped_logo = frappe.utils.escape_html(app_logo)
+				ws.brand_html = (
+					f'<img src="{escaped_logo}" alt="{escaped_name}" style="max-height: 28px; vertical-align: middle; margin-right: 8px;" />'
+					f'<span>{escaped_name}</span>'
+				)
+			else:
+				ws.brand_html = frappe.utils.escape_html(company_name)
+			ws.save(ignore_permissions=True)
+		except Exception:
+			frappe.log_error(
+				message=frappe.get_traceback(),
+				title="Failed to sync branding to Website Settings",
+			)
 
 	def _validate_tds_settings(self):
 		non_negative_fields = [

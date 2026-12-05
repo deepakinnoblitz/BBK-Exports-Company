@@ -82,10 +82,14 @@ class SalarySlip(Document):
                     as_pdf=True
                 )
 
+                from company.company.doctype.hrms_settings.hrms_settings import get_email_branding
+                branding = get_email_branding()
+
                 message = f"""
                 <div style="font-family: 'Montserrat', 'Segoe UI', Arial, sans-serif; background:#f4f6f8; padding:30px;">
                     <div style="max-width:600px; margin:auto; background:white; border-radius:12px;
                                 box-shadow:0 2px 8px rgba(0,0,0,0.08); overflow:hidden;">
+                        {branding['brand_bar_html']}
                         <div style="background:#007bff; color:white; padding:18px 24px; font-size:18px; font-weight:600; text-align:center;">
                             Your Salary Slip for {month_year}
                         </div>
@@ -93,7 +97,7 @@ class SalarySlip(Document):
                             <p>Dear <b>{self.employee_name}</b>,</p>
                             <p>Your salary slip for <b>{month_year}</b> has been Released. Please find the attached PDF below.</p>
                             <p style="margin-top:20px;">Best regards,<br>
-                            <b style="color:#007bff;">HR Team</b></p>
+                            <b style="color:#007bff;">HR Team - {frappe.utils.escape_html(branding['company_name'])}</b></p>
                         </div>
                     </div>
                 </div>

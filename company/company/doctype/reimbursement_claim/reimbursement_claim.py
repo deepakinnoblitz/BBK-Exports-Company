@@ -247,6 +247,15 @@ class ReimbursementClaim(Document):
             if not valid_recipients:
                 return
             kwargs["recipients"] = valid_recipients
+            if kwargs.get("message"):
+                from company.company.doctype.hrms_settings.hrms_settings import get_email_branding
+                branding = get_email_branding()
+                msg = kwargs["message"]
+                if "box-shadow:" in msg and "overflow:hidden;" in msg:
+                    msg = msg.replace("overflow:hidden;\">", f"overflow:hidden;\">{branding['brand_bar_html']}", 1)
+                else:
+                    msg = f"{branding['brand_bar_html']}{msg}"
+                kwargs["message"] = msg
             frappe.sendmail(**kwargs)
         except Exception:
             frappe.flags.email_not_configured = True
