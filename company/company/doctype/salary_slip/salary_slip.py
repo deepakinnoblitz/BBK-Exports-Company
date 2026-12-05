@@ -22,7 +22,16 @@ def excel_round(val):
 
 class SalarySlip(Document):
     def validate(self):
-        """Ensure leave_details, cl_cycle_period, cl_allocated, cl_taken, cl_balance are set."""
+        """Ensure joining date is valid and leave_details, cl_cycle_period, cl_allocated, cl_taken, cl_balance are set."""
+        if self.employee and self.pay_period_end:
+            doj = frappe.db.get_value("Employee", self.employee, "date_of_joining")
+            if doj and getdate(doj) > getdate(self.pay_period_end):
+                frappe.throw(
+                    _("Cannot create Salary Slip for {0} before Date of Joining ({1}).").format(
+                        self.employee_name or self.employee, formatdate(doj)
+                    )
+                )
+
         if self.employee and self.pay_period_start and self.pay_period_end:
             try:
                 res = get_employee_leave_balances(self.employee, self.pay_period_start, self.pay_period_end)
@@ -1238,6 +1247,12 @@ def preview_salary_slip(employee, start_date, end_date):
 
     # 1. Fetch Employee Details
     emp = frappe.get_doc("Employee", employee)
+    if emp.date_of_joining and getdate(emp.date_of_joining) > end_date:
+        frappe.throw(
+            _("Cannot create Salary Slip for {0} before Date of Joining ({1}).").format(
+                emp.employee_name or emp.name, formatdate(emp.date_of_joining)
+            )
+        )
     
     # 2. Fetch Holidays
     year = start_date.year
@@ -3684,6 +3699,16 @@ def generate_salary_slips_from_employee(year=None, month=None, employees=None, s
 
     for emp_id in employees:
         try:
+            emp_info = frappe.db.get_value(
+                "Employee", emp_id, ["employee_name", "date_of_joining"], as_dict=True
+            )
+            if emp_info and emp_info.date_of_joining and getdate(emp_info.date_of_joining) > end_date:
+                skipped_count += 1
+                errors.append(
+                    f"{emp_info.employee_name or emp_id}: Date of Joining ({formatdate(emp_info.date_of_joining)}) is after pay period end ({formatdate(end_date)})"
+                )
+                continue
+
             data = preview_salary_slip(emp_id, start_date, end_date)
 
             existing_slip = frappe.db.get_value("Salary Slip", {
