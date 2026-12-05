@@ -549,9 +549,13 @@ class LeaveApplication(Document):
         </div>
         """
 
+        from company.company.doctype.hrms_settings.hrms_settings import get_email_branding
+        branding = get_email_branding()
+
         message = f"""
         <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; padding: 40px 20px;">
             <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
+                {branding['brand_bar_html']}
                 <!-- Header -->
                 <div style="background-color: {color}; padding: 15px 20px; color: #ffffff; border-bottom: 4px solid rgba(0,0,0,0.1);">
                     <table style="width:100%; border-collapse:collapse;">
@@ -584,7 +588,7 @@ class LeaveApplication(Document):
                 </div>
             </div>
             <div style="text-align: center; margin-top: 20px; color: #888; font-size: 12px;">
-                This is an automated notification from Innoblitz ERP.
+                This is an automated notification from {frappe.utils.escape_html(branding['company_name'])}.
             </div>
         </div>
         """

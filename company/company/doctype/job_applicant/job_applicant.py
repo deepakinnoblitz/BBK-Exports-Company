@@ -166,12 +166,15 @@ class JobApplicant(Document):
                 if email.strip()
             ]
 
+        from company.company.doctype.hrms_settings.hrms_settings import get_email_branding
+        branding = get_email_branding()
+
         # Email HTML Template
         message = f"""
         <div style="font-family:'Poppins','Segoe UI',Arial,sans-serif;background:#e7f6ed;padding:40px;">
             <div style="max-width:600px;margin:auto;background:white;border-radius:14px;
                         box-shadow:0 4px 12px rgba(25,135,84,0.2);overflow:hidden;">
-
+                {branding['brand_bar_html']}
                 <div style="background:#198754;color:white;padding:20px 26px;font-size:18px;font-weight:600;">
                     📝 New Job Application Received
                 </div>
@@ -235,7 +238,7 @@ class JobApplicant(Document):
 
                 <div style="background:#c9e9d4;padding:12px 20px;text-align:center;
                             font-size:12px;color:#0f5132;">
-                    This is an automated message from your ERP system.
+                    This is an automated message from {frappe.utils.escape_html(branding['company_name'])}.
                 </div>
             </div>
         </div>

@@ -319,9 +319,11 @@ class TaskManager(Document):
 def get_task_email_html(task_name, task_title, priority, due_date, project, department,
 					   greeting, body, header, header_color, tag):
 	"""Generate a premium HTML email template for task notifications."""
+	from company.company.doctype.hrms_settings.hrms_settings import get_email_branding
+	branding = get_email_branding()
 	base_url = frappe.utils.get_url()
 	task_url = "{0}/task-manager/".format(base_url)
-	logo_url = "https://erp.innoblitz.in/assets/company/crm/assets/logo/Innoblitz_logo.png"
+	logo_url = branding["logo_url"]
 
 	priority_colors = {
 		"High": "#dc2626",

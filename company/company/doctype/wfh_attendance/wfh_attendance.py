@@ -379,11 +379,14 @@ class WFHAttendance(Document):
         """
 
         
+        from company.company.doctype.hrms_settings.hrms_settings import get_email_branding
+        branding = get_email_branding()
+
         message = f"""
         <div style="font-family: 'Poppins', 'Segoe UI', Arial, sans-serif; background:#f5f2ff; padding:40px;">
             <div style="max-width:600px; margin:auto; background:white; border-radius:14px; 
                         box-shadow:0 4px 10px rgba(110, 0, 180, 0.1); overflow:hidden;">
-                
+                {branding['brand_bar_html']}
                 <div style="background:#7B2CBF; color:white; padding:20px 26px; font-size:18px; 
                             font-weight:600; letter-spacing:0.4px;">
                     New WFH Attendance Request
@@ -414,7 +417,7 @@ class WFHAttendance(Document):
                 </div>
 
                 <div style="background:#f4e8ff; padding:12px 20px; text-align:center; font-size:12px; color:#7B2CBF;">
-                    This is an automated notification from your ERP system.
+                    This is an automated notification from {frappe.utils.escape_html(branding['company_name'])}.
                 </div>
             </div>
         </div>
@@ -464,11 +467,14 @@ class WFHAttendance(Document):
         if not recipients:
             return
 
+        from company.company.doctype.hrms_settings.hrms_settings import get_email_branding
+        branding = get_email_branding()
+
         message = f"""
         <div style="font-family: 'Poppins', 'Segoe UI', Arial, sans-serif; background:#f5f2ff; padding:40px;">
             <div style="max-width:600px; margin:auto; background:white; border-radius:14px;
                         box-shadow:0 4px 12px rgba(0,128,0,0.15); overflow:hidden;">
-                
+                {branding['brand_bar_html']}
                 <div style="background:#28a745; color:white; padding:20px 26px; font-size:18px; font-weight:600;">
                     ✅ WFH Request Approved
                 </div>
@@ -508,7 +514,7 @@ class WFHAttendance(Document):
 
                 <div style="background:#d4edda; padding:12px 20px; text-align:center;
                             font-size:12px; color:#155724;">
-                    This is an automated message from your ERP system.
+                    This is an automated message from {frappe.utils.escape_html(branding['company_name'])}.
                 </div>
             </div>
         </div>
@@ -552,11 +558,14 @@ class WFHAttendance(Document):
         if not recipients:
             return
 
+        from company.company.doctype.hrms_settings.hrms_settings import get_email_branding
+        branding = get_email_branding()
+
         message = f"""
         <div style="font-family: 'Poppins', 'Segoe UI', Arial, sans-serif; background:#f5f2ff; padding:40px;">
             <div style="max-width:600px; margin:auto; background:white; border-radius:14px;
                         box-shadow:0 4px 12px rgba(220,53,69,0.15); overflow:hidden;">
-                
+                {branding['brand_bar_html']}
                 <div style="background:#dc3545; color:white; padding:20px 26px; font-size:18px; font-weight:600;">
                     ❌ WFH Request Rejected
                 </div>
@@ -592,7 +601,7 @@ class WFHAttendance(Document):
 
                 <div style="background:#f8d7da; padding:12px 20px; text-align:center;
                             font-size:12px; color:#721c24;">
-                    This is an automated message from your ERP system.
+                    This is an automated message from {frappe.utils.escape_html(branding['company_name'])}.
                 </div>
             </div>
         </div>
