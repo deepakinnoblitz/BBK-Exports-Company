@@ -16,6 +16,11 @@ def setup_biometric_daemon():
     Attached to after_install and after_migrate hooks in hooks.py.
     """
     bench_path = get_bench_path()
+    try:
+        from company.company.doctype.hrms_settings.hrms_settings import ensure_hr_website_settings_permission
+        ensure_hr_website_settings_permission()
+    except Exception:
+        pass
     procfile_path = os.path.join(bench_path, "Procfile")
     supervisor_conf_path = os.path.join(bench_path, "config", "supervisor.conf")
 

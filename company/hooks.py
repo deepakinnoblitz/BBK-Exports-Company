@@ -299,6 +299,8 @@ role_home_page = {
 after_install = "company.company.setup.setup_biometric_daemon"
 after_migrate = "company.company.setup.setup_biometric_daemon"
 
+welcome_email = "company.company.doctype.hrms_settings.hrms_settings.get_welcome_email_subject"
+
 # Uninstallation
 # ------------
 
