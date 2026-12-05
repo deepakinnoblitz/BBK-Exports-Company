@@ -2342,6 +2342,32 @@ def get_employee_dashboard_data(attendance_range="This Month"):
             for h in holiday_records
         }
         
+        # Resolve employee shift expected working hours (excluding lunch & break), fallback 8.0
+        expected_hours = 8.0
+        try:
+            emp_shift = frappe.db.get_value("Employee", employee, "shift")
+            if emp_shift:
+                shift_doc = frappe.db.get_value(
+                    "Shift",
+                    emp_shift,
+                    ["start_time", "end_time", "lunch_hours", "break_hours"],
+                    as_dict=True,
+                )
+                if shift_doc and shift_doc.start_time is not None and shift_doc.end_time is not None:
+                    start_sec = frappe.utils.to_timedelta(shift_doc.start_time).total_seconds()
+                    end_sec = frappe.utils.to_timedelta(shift_doc.end_time).total_seconds()
+                    if end_sec <= start_sec:
+                        end_sec += 86400
+                    net_hours = (
+                        ((end_sec - start_sec) / 3600.0)
+                        - frappe.utils.flt(shift_doc.lunch_hours)
+                        - frappe.utils.flt(shift_doc.break_hours)
+                    )
+                    if net_hours > 0:
+                        expected_hours = round(net_hours, 2)
+        except Exception:
+            expected_hours = 8.0
+
         # Build last 7 days array with all dates (Latest First)
         weekly_attendance = []
         for i in range(0, 7):  # today back to 6 days ago
@@ -2356,6 +2382,7 @@ def get_employee_dashboard_data(attendance_range="This Month"):
                 "check_in": None,
                 "check_out": None,
                 "working_hours": 0,
+                "expected_hours": expected_hours,
                 "holiday_info": None,
                 "holiday_is_working_day": 0
             }
