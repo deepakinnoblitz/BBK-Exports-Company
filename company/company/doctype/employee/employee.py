@@ -411,6 +411,26 @@ def validate_employee_user_access(user_name):
 		)
 
 
+def validate_user_before_login(login_manager=None):
+	"""Before password authentication, reject disabled or unlinked Employee users with 'User does not exist'."""
+	usr = (frappe.form_dict.get("usr") or "").strip()
+	if not usr:
+		return
+
+	user_name = frappe.db.get_value("User", usr, "name") or frappe.db.get_value("User", {"username": usr}, "name")
+	if not user_name:
+		frappe.throw(frappe._("User does not exist"), frappe.AuthenticationError)
+
+	is_enabled = frappe.db.get_value("User", user_name, "enabled")
+	if not is_enabled:
+		frappe.throw(frappe._("User does not exist"), frappe.AuthenticationError)
+
+	if not _is_exempt_from_employee_login_check(user_name):
+		has_employee_link = frappe.db.exists("Employee", {"user": user_name})
+		if not has_employee_link:
+			frappe.throw(frappe._("User does not exist"), frappe.AuthenticationError)
+
+
 def validate_employee_user_on_login(login_manager):
 	"""Block login at post_login if an Employee-role user is disabled or unlinked."""
 	user_name = getattr(login_manager, "user", None)
@@ -440,6 +460,9 @@ def sync_user_permissions_on_user_update(doc, method=None):
 	If user does not have the 'Employee' role (e.g. HR, System Manager), remove Employee User Permission.
 	"""
 	user_email = doc.name
+	if not frappe.utils.cint(getattr(doc, "enabled", 1)):
+		frappe.sessions.clear_sessions(user=user_email, force=True)
+
 	linked_employees = frappe.db.get_all("Employee", filters={"user": user_email}, pluck="name")
 	if not linked_employees:
 		return
