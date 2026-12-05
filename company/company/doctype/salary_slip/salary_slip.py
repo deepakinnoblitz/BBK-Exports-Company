@@ -2458,8 +2458,6 @@ def preview_salary_slip(employee, start_date, end_date):
         "bonus_provision_rate": round(bonus_rate * 100.0, 2) if enable_bonus else 0.0,
         "enable_el_provision": enable_el,
         "el_provision_days_per_year": el_days if enable_el else 0.0,
-        "has_bonus_in_earnings": has_bonus_in_earnings,
-        "has_el_in_earnings": has_el_in_earnings,
         "enable_workers_tea_allowance": enable_tea,
         "workers_tea_allowance_per_day": round(tea_rate, 2),
         "enable_lunch_allowance": enable_lunch,
@@ -3294,8 +3292,6 @@ def get_salary_slip_with_details(name):
         "bonus_provision_rate": round(bonus_rate * 100.0, 2) if enable_bonus else 0.0,
         "enable_el_provision": enable_el,
         "el_provision_days_per_year": el_days if enable_el else 0.0,
-        "has_bonus_in_earnings": has_bonus_in_earnings,
-        "has_el_in_earnings": has_el_in_earnings,
         "enable_workers_tea_allowance": enable_tea,
         "workers_tea_allowance_per_day": round(tea_rate, 2),
         "enable_employee_tea_deduction": (
