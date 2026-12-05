@@ -3539,12 +3539,11 @@ def get_month_calendar_data(month=None, year=None):
                 "to_date": [">=", start_date],
                 "docstatus": ["<", 2]
             },
-            fields=["leave_type", "from_date", "to_date", "half_day", "status", "workflow_state", "docstatus"]
+            fields=["leave_type", "from_date", "to_date", "half_day", "workflow_state", "docstatus"]
         )
         for l in approved_leaves:
-            status_val = str(l.get("status") or "").lower()
             wf_val = str(l.get("workflow_state") or "").lower()
-            is_approved = status_val == "approved" or wf_val == "approved" or l.get("docstatus") == 1
+            is_approved = wf_val == "approved"
             if is_approved:
                 l_from = getdate(l.from_date)
                 l_to = getdate(l.to_date)
