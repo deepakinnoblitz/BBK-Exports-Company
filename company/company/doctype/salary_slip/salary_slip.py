@@ -2360,24 +2360,12 @@ def preview_salary_slip(employee, start_date, end_date):
     earned_ctc = round(grand_gross_pay + employer_pf + pf_admin_charges + edli_charges + employer_esi + empr_lwf, 2)
     total_employer_contrib = round(employer_pf + pf_admin_charges + edli_charges + employer_esi + empr_lwf, 2)
 
-    has_bonus_in_earnings = any(
-        "bonus" in ((e.get("component_name") or e.get("salary_component") or "").lower())
-        for e in prorated_earnings
-        if "attendance" not in ((e.get("component_name") or e.get("salary_component") or "").lower())
-    )
-    has_el_in_earnings = any(
-        any(k in ((e.get("component_name") or e.get("salary_component") or "").lower()) for k in ["earned leave", "el"])
-        for e in prorated_earnings
-    )
-
-    if has_bonus_in_earnings or "staff" in emp_type:
+    is_staff_ctc = "staff" in emp_type and "non" not in emp_type
+    if is_staff_ctc:
         bonus_provision = 0.0
-    else:
-        bonus_provision = float(round(earned_gross_salary * bonus_rate)) if enable_bonus else 0.0
-
-    if has_el_in_earnings or "staff" in emp_type:
         el_provision = 0.0
     else:
+        bonus_provision = float(round(earned_gross_salary * bonus_rate)) if enable_bonus else 0.0
         el_provision = float(round((earned_gross_salary / 26.0) * (el_days / 12.0))) if (enable_el and month_working_days) else 0.0
     total_monthly_ctc = round(earned_ctc + tea_expenses + lunch_expenses + bonus_provision + el_provision, 2)
 
@@ -2830,24 +2818,12 @@ def recalculate_salary_slip_edit(employee, start_date, end_date, earnings=None, 
     earned_ctc = round(grand_gross_pay + employer_pf + pf_admin_charges + edli_charges + employer_esi + empr_lwf, 2)
     total_employer_contrib = round(employer_pf + pf_admin_charges + edli_charges + employer_esi + empr_lwf, 2)
 
-    has_bonus_in_earnings = any(
-        "bonus" in ((e.get("component_name") or e.get("salary_component") or "").lower())
-        for e in updated_earnings
-        if "attendance" not in ((e.get("component_name") or e.get("salary_component") or "").lower())
-    )
-    has_el_in_earnings = any(
-        any(k in ((e.get("component_name") or e.get("salary_component") or "").lower()) for k in ["earned leave", "el"])
-        for e in updated_earnings
-    )
-
-    if has_bonus_in_earnings or "staff" in emp_type:
+    is_staff_ctc = "staff" in emp_type and "non" not in emp_type
+    if is_staff_ctc:
         bonus_provision = 0.0
-    else:
-        bonus_provision = float(round(earned_gross_salary * bonus_rate)) if enable_bonus else 0.0
-
-    if has_el_in_earnings or "staff" in emp_type:
         el_provision = 0.0
     else:
+        bonus_provision = float(round(earned_gross_salary * bonus_rate)) if enable_bonus else 0.0
         el_provision = float(round((earned_gross_salary / 26.0) * (el_days / 12.0))) if (enable_el and working_days) else 0.0
 
     total_monthly_ctc = round(earned_ctc + tea_expenses + lunch_expenses + bonus_provision + el_provision, 2)
@@ -3264,14 +3240,12 @@ def get_salary_slip_with_details(name):
 
         lunch_expenses = float(round(canteen_meals_count * lunch_rate)) if enable_lunch else 0.0
 
-        if has_bonus_in_earnings or "staff" in emp_type:
+        is_staff_ctc = "staff" in emp_type and "non" not in emp_type
+        if is_staff_ctc:
             bonus_provision = 0.0
-        else:
-            bonus_provision = float(round(earned_gross_salary * bonus_rate)) if enable_bonus else 0.0
-
-        if has_el_in_earnings or "staff" in emp_type:
             el_provision = 0.0
         else:
+            bonus_provision = float(round(earned_gross_salary * bonus_rate)) if enable_bonus else 0.0
             el_provision = float(round((earned_gross_salary / 26.0) * (el_days / 12.0))) if enable_el else 0.0
 
         emp_lwf, empr_lwf, is_lwf_eligible = calculate_lwf(emp, grand_gross_val, start_date, settings, employee_id=getattr(doc, "employee", None), current_slip_name=doc.name, prorated_earnings=getattr(doc, "earnings", []), net_pay=getattr(doc, "net_pay", None))
