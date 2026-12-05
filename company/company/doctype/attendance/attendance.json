@@ -241,6 +241,7 @@
         },
         {
             "read": 1,
+            "report": 1,
             "role": "Employee",
             "select": 1
         },
