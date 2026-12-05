@@ -500,14 +500,30 @@ def preview_bulk_assign_lines(employees, line_order, effective_from, effective_t
 
 	preview_items = []
 	conflict_count = 0
+	new_line_meta = get_line_metadata(line_order) or {}
+	new_line_label = new_line_meta.get("line_name") or line_order
 
 	for emp_id in employees:
 		emp = frappe.db.get_value("Employee", emp_id, ["name", "employee_name", "department", "designation", "line_order"], as_dict=1)
 		if not emp:
 			continue
 
-		conflicts = check_roster_conflict(emp_id, effective_from, effective_to)
-		has_conflict = len(conflicts) > 0
+		applicable = get_applicable_line(emp.name, effective_from)
+		current_line_id = (applicable.get("line_order") if applicable else None) or emp.line_order
+		current_line_label = (applicable.get("line_name") if applicable else None) or (
+			(get_line_metadata(current_line_id) or {}).get("line_name") if current_line_id else None
+		) or current_line_id
+
+		is_same_line = bool(current_line_id and current_line_id == line_order)
+		if is_same_line:
+			conflicts = []
+			has_conflict = False
+		else:
+			conflicts = check_roster_conflict(emp_id, effective_from, effective_to)
+			has_conflict = len(conflicts) > 0 or bool(current_line_id and current_line_id != line_order)
+			if has_conflict and not conflicts:
+				conflicts = [{"name": "DEFAULT", "line_order": current_line_id}]
+
 		if has_conflict:
 			conflict_count += 1
 
@@ -517,10 +533,13 @@ def preview_bulk_assign_lines(employees, line_order, effective_from, effective_t
 			"department": emp.department,
 			"designation": emp.designation,
 			"current_default_line": emp.line_order,
+			"current_line": current_line_label or "",
 			"new_line": line_order,
+			"new_line_name": new_line_label,
 			"effective_from": effective_from,
 			"effective_to": effective_to,
 			"assigned_days_count": len(dates_to_assign),
+			"is_same_line": is_same_line,
 			"has_conflict": has_conflict,
 			"conflicts": conflicts
 		})
@@ -557,8 +576,17 @@ def bulk_assign_lines(employees, line_order, effective_from, effective_to, assig
 
 	for emp_id in employees:
 		try:
+			applicable = get_applicable_line(emp_id, effective_from)
+			emp_default_line = frappe.db.get_value("Employee", emp_id, "line_order")
+			current_line_id = (applicable.get("line_order") if applicable else None) or emp_default_line
+
+			if current_line_id and current_line_id == line_order:
+				skipped_count += 1
+				continue
+
 			conflicts = check_roster_conflict(emp_id, effective_from, effective_to)
-			if conflicts:
+			has_different_line = bool(current_line_id and current_line_id != line_order)
+			if conflicts or has_different_line:
 				if override_conflicts:
 					for c in conflicts:
 						c_is_face = (
@@ -652,24 +680,19 @@ def get_monthly_roster(month=None, year=None, department=None, employee=None, se
 	end_str = end_date.strftime("%Y-%m-%d")
 
 	# 1. Pre-fetch Holidays for the month once
-	month_holidays = frappe.db.sql(
-		"""
-		SELECT holiday_date, description
-		FROM `tabHolidays`
-		WHERE holiday_date BETWEEN %s AND %s
-		  AND is_working_day = 0
-		""",
-		(start_str, end_str),
-		as_dict=True
+	# 1. Pre-fetch Holiday Lists & Holidays for the month
+	from company.company.shift_roster_api import (
+		get_holiday_context_for_range,
+		is_date_weekly_off_for_emp,
 	)
-	holiday_map = {getdate(h.holiday_date): (h.description or "Holiday") for h in month_holidays}
+	assigned_months, holiday_map, hl_week_off_dates = get_holiday_context_for_range(start_date, end_date)
 
 	# 2. Generate Days list for the month
 	days_list = []
 	for day_idx in range(1, num_days + 1):
 		d = date(y, m, day_idx)
 		d_str = d.strftime("%Y-%m-%d")
-		is_wo = d.weekday() == 6
+		is_wo = ((d.year, d.month) in assigned_months) and (d in hl_week_off_dates)
 		is_h = d in holiday_map
 		h_name = holiday_map.get(d, "")
 
@@ -708,7 +731,7 @@ def get_monthly_roster(month=None, year=None, department=None, employee=None, se
 	employees_data = frappe.db.get_all(
 		"Employee",
 		filters=emp_filters,
-		fields=["name", "employee_name", "department", "designation", "line_order"],
+		fields=["name", "employee_name", "department", "designation", "line_order", "weekly_off"],
 		order_by="employee_name asc",
 		start=start,
 		page_length=limit
@@ -864,6 +887,8 @@ def get_monthly_roster(month=None, year=None, department=None, employee=None, se
 						if str(r.get("modified") or "") >= str(assigned_roster.get("modified") or ""):
 							assigned_roster = r
 
+			is_emp_wo = is_date_weekly_off_for_emp(emp, d_obj, assigned_months, hl_week_off_dates)
+
 			if assigned_roster:
 				l_name = assigned_roster.line_order
 				l_meta = line_lookup.get(l_name, {})
@@ -873,7 +898,7 @@ def get_monthly_roster(month=None, year=None, department=None, employee=None, se
 					"source": "ROSTER",
 					"roster_id": assigned_roster.name,
 					"assignment_type": assigned_roster.assignment_type,
-					"is_weekly_off": day_info["is_weekend"],
+					"is_weekly_off": is_emp_wo,
 					"is_holiday": day_info["is_holiday"]
 				}
 			else:
@@ -887,7 +912,7 @@ def get_monthly_roster(month=None, year=None, department=None, employee=None, se
 						"line_name": rot_match.get("line_name") or l_meta.get("line_name", l_name),
 						"source": "ROTATION",
 						"roster_id": rot_match.get("roster_id"),
-						"is_weekly_off": day_info["is_weekend"],
+						"is_weekly_off": is_emp_wo,
 						"is_holiday": day_info["is_holiday"]
 					}
 				else:
@@ -902,7 +927,7 @@ def get_monthly_roster(month=None, year=None, department=None, employee=None, se
 							"line_name": l_meta.get("line_name", l_name),
 							"source": "DEFAULT",
 							"roster_id": None,
-							"is_weekly_off": day_info["is_weekend"],
+							"is_weekly_off": is_emp_wo,
 							"is_holiday": day_info["is_holiday"]
 						}
 					else:
@@ -910,7 +935,7 @@ def get_monthly_roster(month=None, year=None, department=None, employee=None, se
 							"line_order": None,
 							"line_name": "Unassigned",
 							"source": "NONE",
-							"is_weekly_off": day_info["is_weekend"],
+							"is_weekly_off": is_emp_wo,
 							"is_holiday": day_info["is_holiday"]
 						}
 
@@ -963,15 +988,52 @@ def get_calendar_roster(start_date, end_date, employee=None, department=None):
 		else:
 			emp_filters["name"] = employee
 
-	employees_data = frappe.db.get_all("Employee", filters=emp_filters, fields=["name", "employee_name", "line_order"])
+	employees_data = frappe.db.get_all(
+		"Employee",
+		filters=emp_filters,
+		fields=["name", "employee_name", "line_order", "weekly_off", "date_of_joining"],
+	)
 	start_dt = getdate(start_date)
 	end_dt = getdate(end_date)
+
+	from company.company.shift_roster_api import (
+		get_holiday_context_for_range,
+		is_date_weekly_off_for_emp,
+	)
+	assigned_months, holiday_map, hl_week_off_dates = get_holiday_context_for_range(start_dt, end_dt)
 
 	events = []
 	curr = start_dt
 	while curr <= end_dt:
 		d_str = curr.strftime("%Y-%m-%d")
+		if curr in holiday_map:
+			events.append({
+				"id": f"holiday_{d_str}",
+				"title": holiday_map[curr],
+				"is_holiday": True,
+				"start": d_str,
+				"end": d_str,
+				"allDay": True,
+			})
+			curr += timedelta(days=1)
+			continue
+
+		wo_emitted = False
 		for emp in employees_data:
+			if emp.date_of_joining and curr < getdate(emp.date_of_joining):
+				continue
+			if is_date_weekly_off_for_emp(emp, curr, assigned_months, hl_week_off_dates):
+				if not wo_emitted:
+					events.append({
+						"id": f"wo_{d_str}",
+						"title": "Weekly Off",
+						"is_weekly_off": True,
+						"start": d_str,
+						"end": d_str,
+						"allDay": True,
+					})
+					wo_emitted = True
+				continue
 			line_info = get_applicable_line(emp.name, d_str)
 			if line_info and line_info.get("line_order"):
 				events.append({

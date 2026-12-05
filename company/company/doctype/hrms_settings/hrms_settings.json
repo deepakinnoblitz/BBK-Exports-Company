@@ -703,8 +703,8 @@
    "fieldname": "workers_pt_deduction_frequency",
    "fieldtype": "Select",
    "label": "Workers PT Frequency",
-   "options": "Half-Yearly (Sep & Feb)\nMonthly",
-   "default": "Half-Yearly (Sep & Feb)"
+   "options": "Half-Yearly Deduction\nEvery Month Deduction",
+   "default": "Half-Yearly Deduction"
   },
   {
    "fieldname": "workers_pt_half_yearly_months",
@@ -841,8 +841,8 @@
    "fieldname": "north_indian_pt_deduction_frequency",
    "fieldtype": "Select",
    "label": "North Indian PT Frequency",
-   "options": "Half-Yearly (Sep & Feb)\nMonthly",
-   "default": "Half-Yearly (Sep & Feb)"
+   "options": "Half-Yearly Deduction\nEvery Month Deduction",
+   "default": "Half-Yearly Deduction"
   },
   {
    "fieldname": "north_indian_pt_half_yearly_months",

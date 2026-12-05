@@ -112,7 +112,7 @@ def get_data(filters: dict | None) -> list[dict]:
 
 		employees = frappe.get_all(
 			"Employee",
-			fields=["name", "employee_name", "department", "designation", "date_of_joining", "status", "line_order"],
+			fields=["name", "employee_name", "department", "designation", "date_of_joining", "status", "line_order", "weekly_off"],
 			filters=emp_filters,
 			order_by="name asc"
 		)
@@ -178,22 +178,12 @@ def get_data(filters: dict | None) -> list[dict]:
 			for s in seq_records:
 				seq_map.setdefault(s.parent, []).append(s)
 
-		# 5. Pre-fetch Holidays from Holiday List
-		relevant_years = list(set([from_date.year, to_date.year]))
-		holiday_lists = frappe.get_all("Holiday List", fields=["name"], filters={"year": ["in", relevant_years]})
-		holiday_list_names = [hl.name for hl in holiday_lists]
-		holiday_map = {}
-		if holiday_list_names:
-			holidays = frappe.get_all(
-				"Holidays",
-				fields=["parent", "holiday_date", "description", "is_working_day"],
-				filters={
-					"parent": ["in", holiday_list_names],
-					"holiday_date": ["between", [str(from_date), str(to_date)]]
-				}
-			)
-			for h in holidays:
-				holiday_map[str(h.holiday_date)] = h
+		# 5. Pre-fetch Holiday Lists & Holidays
+		from company.company.shift_roster_api import (
+			get_holiday_context_for_range,
+			is_date_weekly_off_for_emp,
+		)
+		assigned_months, holiday_map, hl_week_off_dates = get_holiday_context_for_range(from_date, to_date)
 
 		# 6. Generate Daily Resolved Records across Date Range
 		final_data = []
@@ -201,9 +191,8 @@ def get_data(filters: dict | None) -> list[dict]:
 
 		while curr_date_ptr >= from_date:
 			date_str = str(curr_date_ptr)
-			is_sunday = curr_date_ptr.weekday() == 6
-			is_holiday = date_str in holiday_map and not holiday_map[date_str].is_working_day
-			holiday_desc = holiday_map[date_str].description if (date_str in holiday_map and not holiday_map[date_str].is_working_day) else ""
+			is_holiday = curr_date_ptr in holiday_map
+			holiday_desc = holiday_map.get(curr_date_ptr, "")
 
 			for emp in employees:
 				if emp.date_of_joining and curr_date_ptr < getdate(emp.date_of_joining):
@@ -222,16 +211,17 @@ def get_data(filters: dict | None) -> list[dict]:
 						r_to = getdate(r.effective_to) if r.effective_to else None
 						if r_from <= curr_date_ptr and (r_to is None or r_to >= curr_date_ptr):
 							resolved_line = r.line_order
-							source = "ROSTER"
 							assignment_type = r.assignment_type or "Manual"
+							source = "ROTATION" if assignment_type.lower() == "rotation" else "ROSTER"
 							reason = r.reason or ""
 							roster_name = r.name
 							break
 
 				# Check Rotation if not in Roster
 				if not resolved_line and emp.name in emp_rotations:
+					emp_wo_rot = is_date_weekly_off_for_emp(emp, curr_date_ptr, assigned_months, hl_week_off_dates)
 					for rot in emp_rotations[emp.name]:
-						if rot.exclude_weekly_offs and is_sunday:
+						if rot.exclude_weekly_offs and emp_wo_rot:
 							continue
 						if rot.exclude_holidays and is_holiday:
 							continue
@@ -239,6 +229,9 @@ def get_data(filters: dict | None) -> list[dict]:
 						if not sequences:
 							continue
 						rot_start = getdate(rot.start_date)
+						rot_end = getdate(rot.end_date) if rot.end_date else None
+						if rot_end and curr_date_ptr > rot_end:
+							continue
 						days_diff = (curr_date_ptr - rot_start).days
 						if days_diff < 0:
 							continue
@@ -267,10 +260,11 @@ def get_data(filters: dict | None) -> list[dict]:
 					assignment_type = "Default"
 
 				# Determine Status
+				is_emp_wo = is_date_weekly_off_for_emp(emp, curr_date_ptr, assigned_months, hl_week_off_dates)
 				status = "Active"
 				if is_holiday:
 					status = "Holiday"
-				elif is_sunday:
+				elif is_emp_wo:
 					status = "Weekly Off"
 
 				meta = line_meta_map.get(resolved_line, {})
