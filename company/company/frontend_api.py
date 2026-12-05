@@ -2358,11 +2358,17 @@ def get_employee_dashboard_data(attendance_range="This Month"):
                     end_sec = frappe.utils.to_timedelta(shift_doc.end_time).total_seconds()
                     if end_sec <= start_sec:
                         end_sec += 86400
-                    net_hours = (
-                        ((end_sec - start_sec) / 3600.0)
-                        - frappe.utils.flt(shift_doc.lunch_hours)
-                        - frappe.utils.flt(shift_doc.break_hours)
+                    lunch_hrs = (
+                        frappe.utils.to_timedelta(shift_doc.lunch_hours).total_seconds() / 3600.0
+                        if shift_doc.lunch_hours is not None and shift_doc.lunch_hours != ""
+                        else 0.0
                     )
+                    break_hrs = (
+                        frappe.utils.to_timedelta(shift_doc.break_hours).total_seconds() / 3600.0
+                        if shift_doc.break_hours is not None and shift_doc.break_hours != ""
+                        else 0.0
+                    )
+                    net_hours = ((end_sec - start_sec) / 3600.0) - lunch_hrs - break_hrs
                     if net_hours > 0:
                         expected_hours = round(net_hours, 2)
         except Exception:
