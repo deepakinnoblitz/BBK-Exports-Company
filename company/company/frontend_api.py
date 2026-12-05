@@ -2551,10 +2551,10 @@ def get_employee_dashboard_data(attendance_range="This Month"):
         leave_app_map = {}
         try:
             leaves = frappe.db.sql("""
-                SELECT from_date, to_date, leave_type
+                SELECT from_date, to_date, leave_type, half_day
                 FROM `tabLeave Application`
                 WHERE employee = %s
-                AND (status = 'Approved' OR workflow_state = 'Approved' OR docstatus = 1)
+                AND workflow_state = 'Approved'
                 AND from_date <= %s
                 AND to_date >= %s
                 AND docstatus < 2
@@ -2562,9 +2562,10 @@ def get_employee_dashboard_data(attendance_range="This Month"):
             for l in leaves:
                 d_p = max(frappe.utils.getdate(l.from_date), month_start)
                 d_e = min(frappe.utils.getdate(l.to_date), month_end)
+                l_type = f"{l.leave_type} (Half Day)" if l.get("half_day") else l.leave_type
                 while d_p <= d_e:
-                    leave_app_map[str(d_p)] = l.leave_type
-                    d_p = frappe.utils.add_days(d_p, 1)
+                    leave_app_map[str(d_p)] = l_type
+                    d_p = frappe.utils.getdate(frappe.utils.add_days(d_p, 1))
         except Exception:
             pass
 
