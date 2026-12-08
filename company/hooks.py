@@ -287,10 +287,11 @@ role_home_page = {
 # ----------
 
 # add methods and filters to jinja environment
-# jinja = {
-# 	"methods": "company.utils.jinja_methods",
-# 	"filters": "company.utils.jinja_filters"
-# }
+jinja = {
+	"methods": [
+		"company.company.print_translation.translate_pay_label",
+	],
+}
 
 # Installation & Migration
 # ------------------------
