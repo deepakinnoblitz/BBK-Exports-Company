@@ -4,7 +4,7 @@ from urllib.parse import unquote, urlparse
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt
+from frappe.utils import cint, flt
 
 from company.company.tds import MAX_CESS_RATE_PERCENT, validate_tds_slabs
 
@@ -248,3 +248,40 @@ class HRMSSettings(Document):
 			file_doc.save(ignore_permissions=True)
 		if file_doc.file_url:
 			self.app_logo = file_doc.file_url
+
+
+@frappe.whitelist()
+def reset_salary_slip_settings():
+	"""Reset only Salary Slip Settings fields in HRMS Settings to their DocType defaults."""
+	frappe.has_permission("HRMS Settings", "write", throw=True)
+
+	doc = frappe.get_single("HRMS Settings")
+	meta = frappe.get_meta("HRMS Settings")
+
+	in_salary_slip_section = False
+	layout_types = {"Tab Break", "Section Break", "Column Break"}
+	reset_count = 0
+
+	for df in meta.fields:
+		if df.fieldname == "salary_slip_tab":
+			in_salary_slip_section = True
+			continue
+		if df.fieldname == "notification_tab":
+			break
+		if not in_salary_slip_section or df.fieldtype in layout_types:
+			continue
+
+		if df.fieldtype in {"Check", "Int"}:
+			val = cint(df.default or 0)
+		elif df.fieldtype in {"Float", "Currency", "Percent"}:
+			val = flt(df.default or 0.0)
+		elif df.fieldtype == "Date":
+			val = df.default or None
+		else:
+			val = df.default if df.default is not None else ""
+
+		doc.set(df.fieldname, val)
+		reset_count += 1
+
+	doc.save()
+	return {"reset_count": reset_count}

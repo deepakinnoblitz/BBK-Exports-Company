@@ -179,7 +179,7 @@ def parse_applicable_categories(raw_categories) -> list[str] | None:
 
 def is_tds_applicable_for_employee(settings, emp_type: str = "") -> bool:
     """Return True if global TDS is enabled and employee_type is covered."""
-    if not cint(_get_setting(settings, "enable_tds", 1)):
+    if not cint(_get_setting(settings, "enable_tds", 0)):
         return False
 
     categories = parse_applicable_categories(_get_setting(settings, "tds_applicable_categories", None))
