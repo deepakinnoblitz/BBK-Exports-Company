@@ -2362,9 +2362,9 @@ def preview_salary_slip(employee, start_date, end_date):
             admin_edli_basis = None
             admin_edli_gross_pct = None
             enable_tea = None
-        tea_rate = None
-        enable_lunch = None
-        lunch_rate = None
+            tea_rate = None
+            enable_lunch = None
+            lunch_rate = None
 
     # Dynamic PF base for Employer
     pf_basis_raw = get_category_setting(settings, "pf_wage_basis", emp_type)
@@ -2846,9 +2846,9 @@ def recalculate_salary_slip_edit(employee, start_date, end_date, earnings=None, 
             admin_edli_basis = None
             admin_edli_gross_pct = None
             enable_tea = None
-        tea_rate = None
-        enable_lunch = None
-        lunch_rate = None
+            tea_rate = None
+            enable_lunch = None
+            lunch_rate = None
 
     pf_basis_raw = get_category_setting(settings, "pf_wage_basis", emp_type)
     selected_pf_components = []
