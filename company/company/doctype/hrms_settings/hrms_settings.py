@@ -135,6 +135,7 @@ class HRMSSettings(Document):
 		self._validate_company_name()
 		self._validate_and_publish_app_logo()
 		self._validate_tds_settings()
+		self._validate_ot_multipliers()
 
 	def on_update(self):
 		self._sync_website_settings_branding()
@@ -183,6 +184,29 @@ class HRMSSettings(Document):
 
 		validate_tds_slabs(getattr(self, "tds_new_regime_slabs", None), _("New Tax Regime Slabs"))
 		validate_tds_slabs(getattr(self, "tds_old_regime_slabs", None), _("Old Tax Regime Slabs"))
+
+	def _validate_ot_multipliers(self):
+		for fieldname, label in [
+			("workers_ot_rate_multiplier", _("Workers OT Multiplier")),
+			("drivers_ot_rate_multiplier", _("Drivers OT Multiplier")),
+		]:
+			val = getattr(self, fieldname, None)
+			if val is not None and str(val).strip() != "" and flt(val) < 1:
+				frappe.throw(_("{0} must be 1 or greater and cannot be 0.").format(label))
+
+		raw_other_rules = getattr(self, "other_overtime_rules", None)
+		if raw_other_rules:
+			try:
+				rules = frappe.parse_json(raw_other_rules) if isinstance(raw_other_rules, str) else raw_other_rules
+			except Exception:
+				rules = None
+			if isinstance(rules, list):
+				for rule in rules:
+					if isinstance(rule, dict) and rule.get("calculation_type") != "fixed":
+						mult = rule.get("multiplier")
+						if mult is None or str(mult).strip() == "" or flt(mult) < 1:
+							emp_type = rule.get("employee_type") or _("Other Employee")
+							frappe.throw(_("{0} OT Multiplier must be 1 or greater and cannot be 0.").format(emp_type))
 
 	def _validate_company_name(self):
 		if self.company_name is None:
