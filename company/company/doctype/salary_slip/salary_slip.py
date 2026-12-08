@@ -253,16 +253,22 @@ def calculate_overtime_pay(emp, gross_salary, ot_hours, settings, basic_salary=N
         return flt(val) if (val is not None and val != "") else default
     
     if "worker" in emp_type_lower:
+        if not cint(get_category_setting(settings, "enable_overtime", emp_type_lower, default=0)):
+            return 0.0
         multiplier = _get_setting_val("workers_ot_rate_multiplier", 2.0)
         # Formula: ROUND(Gross Salary / 26 / 8 * OT Hours, 0) * multiplier
         single_rate_ot = excel_round((flt(gross_salary) / 26.0 / 8.0) * ot_h)
         return excel_round(single_rate_ot * multiplier)
     elif "driver" in emp_type_lower:
+        if not cint(get_category_setting(settings, "enable_overtime", emp_type_lower, default=0)):
+            return 0.0
         multiplier = _get_setting_val("drivers_ot_rate_multiplier", 2.0)
         # Formula: ROUND(Gross Salary / 26 / 8 * OT Hours, 0) * multiplier
         single_rate_ot = excel_round((flt(gross_salary) / 26.0 / 8.0) * ot_h)
         return excel_round(single_rate_ot * multiplier)
     elif "north indian" in emp_type_lower:
+        if not cint(get_category_setting(settings, "enable_overtime", emp_type_lower, default=0)):
+            return 0.0
         rate = _get_setting_val("north_indian_ot_rate", 100.0)
         # Formula: rate * OT Hours
         return excel_round(rate * ot_h)
@@ -293,6 +299,8 @@ def calculate_attendance_bonus(emp, absent_days, settings):
 
     # 2. Existing Default / Fallback: Workers Attendance Bonus
     if "worker" in emp_type_lower:
+        if not cint(get_category_setting(settings, "enable_overtime", emp_type_lower, default=0)):
+            return 0.0
         val = getattr(settings, "workers_attendance_bonus", None) if not isinstance(settings, dict) else settings.get("workers_attendance_bonus", None)
         return flt(val) if (val is not None and val != "") else 1500.0
     return 0.0
@@ -613,7 +621,7 @@ def calculate_employee_pf(emp, earned_gross_salary, earned_basic_da, settings, p
     elif not is_builtin_employee_type(emp_type):
         return None
     else:
-        enable_pf = cint(get_category_setting(settings, "enable_auto_pf", emp_type, default=1))
+        enable_pf = cint(get_category_setting(settings, "enable_auto_pf", emp_type, default=0))
 
     if not enable_pf:
         return None
@@ -702,7 +710,7 @@ def calculate_employee_esi(emp, grand_gross_pay, earned_gross_salary, settings):
     elif not is_builtin_employee_type(emp_type):
         return None
     else:
-        enable_esi = cint(get_category_setting(settings, "enable_auto_esi", emp_type, default=1)) if is_builtin_employee_type(emp_type) else 0
+        enable_esi = cint(get_category_setting(settings, "enable_auto_esi", emp_type, default=0)) if is_builtin_employee_type(emp_type) else 0
 
     if not enable_esi:
         return None
@@ -767,7 +775,7 @@ def calculate_professional_tax(gross_salary, pay_period_start, settings, employe
     elif not is_builtin_employee_type(emp_type):
         return None
     else:
-        enable_pt = cint(get_category_setting(settings, "enable_pt", emp_type, default=1))
+        enable_pt = cint(get_category_setting(settings, "enable_pt", emp_type, default=0))
         if not enable_pt:
             return None
         configured_slabs = get_category_setting(settings, "pt_slabs", emp_type)
@@ -945,7 +953,7 @@ def calculate_lwf(emp, gross_salary, pay_period_start, settings, employee_id=Non
             v = getattr(settings, key, None)
         return v if (v is not None and v != "") else default_val
 
-    enable_lwf = cint(get_setting_val("enable_lwf", 1))
+    enable_lwf = cint(get_setting_val("enable_lwf", 0))
     if not enable_lwf:
         return 0.0, 0.0, False
 
@@ -1225,6 +1233,100 @@ def adjust_security_weekly_offs(emp, start_date, end_date, holiday_dates, non_wo
         curr += timedelta(days=1)
 
 
+def build_salary_slip_settings_snapshot(settings, emp_type, data_dict):
+    """Capture an immutable JSON snapshot of effective settings & standard salary at slip creation/recalculation."""
+    emp_type_str = (emp_type or "").strip()
+    emp_type_lower = emp_type_str.lower()
+
+    # Resolve OT rule snapshot
+    ot_rule_snapshot = None
+    try:
+        raw_ot = getattr(settings, "other_overtime_rules", None)
+        ot_rules = json.loads(raw_ot) if isinstance(raw_ot, str) else (raw_ot if isinstance(raw_ot, list) else [])
+        matched_ot = next(
+            (
+                r for r in ot_rules
+                if (r.get("employee_type") or "").strip().lower() == emp_type_lower
+                and r.get("enabled") in (1, True, "1")
+            ),
+            None,
+        )
+        if matched_ot:
+            ot_rule_snapshot = {
+                "calculation_type": matched_ot.get("calculation_type") or "multiplier",
+                "fixed_rate": flt(matched_ot.get("fixed_rate") or 100),
+                "multiplier": flt(matched_ot.get("multiplier") or 2.0),
+                "working_days_basis": flt(matched_ot.get("working_days_basis") or 26),
+                "shift_hours": flt(matched_ot.get("shift_hours") or 8),
+            }
+    except Exception:
+        ot_rule_snapshot = None
+
+    if not ot_rule_snapshot:
+        if "north indian" in emp_type_lower:
+            ni_rate = getattr(settings, "north_indian_ot_rate", None)
+            ot_rule_snapshot = {
+                "calculation_type": "fixed",
+                "fixed_rate": flt(ni_rate) if (ni_rate is not None and ni_rate != "") else 100.0,
+            }
+        elif "driver" in emp_type_lower:
+            drv_mult = getattr(settings, "drivers_ot_rate_multiplier", None)
+            ot_rule_snapshot = {
+                "calculation_type": "multiplier",
+                "multiplier": flt(drv_mult) if (drv_mult is not None and drv_mult != "") else 2.0,
+                "working_days_basis": 26,
+                "shift_hours": 8,
+            }
+        elif "worker" in emp_type_lower:
+            wrk_mult = getattr(settings, "workers_ot_rate_multiplier", None)
+            ot_rule_snapshot = {
+                "calculation_type": "multiplier",
+                "multiplier": flt(wrk_mult) if (wrk_mult is not None and wrk_mult != "") else 2.0,
+                "working_days_basis": 26,
+                "shift_hours": 8,
+            }
+
+    std_earnings = {}
+    for e in (data_dict.get("earnings") or []):
+        cname = (e.get("component_name") or e.get("salary_component") or "").strip()
+        if cname and e.get("standard_amount") is not None:
+            std_earnings[cname] = flt(e.get("standard_amount"))
+
+    std_deductions = {}
+    for d in (data_dict.get("deductions") or []):
+        cname = (d.get("component_name") or d.get("salary_component") or "").strip()
+        if cname and d.get("standard_amount") is not None:
+            std_deductions[cname] = flt(d.get("standard_amount"))
+
+    snapshot = {
+        "employer_pf_rate": flt(data_dict.get("employer_pf_rate", 0.0)),
+        "pf_admin_rate": flt(data_dict.get("pf_admin_rate", 0.0)),
+        "edli_rate": flt(data_dict.get("edli_rate", 0.0)),
+        "employer_esi_rate": flt(data_dict.get("employer_esi_rate", 0.0)),
+        "esi_wage_ceiling": flt(data_dict.get("esi_wage_ceiling", 0.0)),
+        "employer_pf_wage_ceiling": flt(data_dict.get("employer_pf_wage_ceiling", 0.0)),
+        "enable_bonus_provision": cint(data_dict.get("enable_bonus_provision", 0)),
+        "bonus_provision_rate": flt(data_dict.get("bonus_provision_rate", 0.0)),
+        "enable_el_provision": cint(data_dict.get("enable_el_provision", 0)),
+        "el_provision_days_per_year": flt(data_dict.get("el_provision_days_per_year", 0.0)),
+        "enable_workers_tea_allowance": cint(data_dict.get("enable_workers_tea_allowance", 0)),
+        "workers_tea_allowance_per_day": flt(data_dict.get("workers_tea_allowance_per_day", 0.0)),
+        "enable_lunch_allowance": cint(data_dict.get("enable_lunch_allowance", 0)),
+        "lunch_allowance_per_meal": flt(data_dict.get("lunch_allowance_per_meal", 0.0)),
+        "calc_source": data_dict.get("calc_source") or "Attendance",
+        "leave_calc_source": data_dict.get("leave_calc_source") or "Via Leave Application",
+        "working_days_basis": data_dict.get("working_days_basis") or "Actual Days in Month",
+        "fixed_working_days": data_dict.get("fixed_working_days"),
+        "holiday_handling": data_dict.get("holiday_handling") or "Include in Working Days",
+        "ot_rule_snapshot": ot_rule_snapshot,
+        "standard_earnings": std_earnings,
+        "standard_deductions": std_deductions,
+        "base_gross_pay": flt(data_dict.get("base_gross_pay", 0.0)),
+        "base_total_deduction": flt(data_dict.get("base_total_deduction", 0.0)),
+    }
+    return json.dumps(snapshot)
+
+
 @frappe.whitelist()
 def preview_salary_slip(employee, start_date, end_date):
     """
@@ -1382,9 +1484,7 @@ def preview_salary_slip(employee, start_date, end_date):
     emp_type = (emp.get("employee_type") or "").lower()
     cat_basis = get_category_setting(settings, "salary_working_days_basis", emp_type)
     cat_fixed_days = flt(get_category_setting(settings, "fixed_working_days", emp_type))
-    if "driver" in emp_type:
-        month_working_days = cat_fixed_days or 26.0
-    elif working_days_basis == "Fixed Number of Days" or (cat_basis and "Fixed" in cat_basis):
+    if working_days_basis == "Fixed Number of Days" or (cat_basis and "Fixed" in cat_basis):
         month_working_days = cat_fixed_days or fixed_working_days
     else:
         month_working_days = total_month_days
@@ -1877,7 +1977,7 @@ def preview_salary_slip(employee, start_date, end_date):
     _matched_stat = get_matched_other_statutory_rule(settings, emp_type)
     _matched_empr = get_matched_other_employer_statutory_rule(settings, emp_type)
     if is_builtin_employee_type(emp_type):
-        enable_lunch = cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1))
+        enable_lunch = cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=0))
         enable_emp_canteen = cint(get_category_setting(settings, "enable_employee_canteen_deduction", emp_type, default=0))
     else:
         enable_lunch = cint(_matched_empr.get("enable_lunch_allowance", 1)) if (_matched_empr and _matched_empr.get("enabled", 1) not in [0, "0", False]) else 0
@@ -2121,7 +2221,7 @@ def preview_salary_slip(employee, start_date, end_date):
 
     # Fetch Canteen entries if canteen deduction or lunch allowance is enabled
     if is_builtin_employee_type(emp_type):
-        enable_lunch = cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1))
+        enable_lunch = cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=0))
     else:
         _matched_empr_lunch = get_matched_other_employer_statutory_rule(settings, emp_type)
         enable_lunch = cint(_matched_empr_lunch.get("enable_lunch_allowance", 1)) if (_matched_empr_lunch and _matched_empr_lunch.get("enabled", 1) not in [0, "0", False]) else 0
@@ -2238,20 +2338,30 @@ def preview_salary_slip(employee, start_date, end_date):
         enable_lunch = cint(matched_empr_rule.get("enable_lunch_allowance", 1))
         lunch_rate = flt(matched_empr_rule.get("lunch_allowance_per_meal", 50.0))
     else:
-        pf_rate = flt(get_category_setting(settings, "employer_pf_rate", emp_type, default=12.0)) / 100.0
-        pf_admin_rate = flt(get_category_setting(settings, "pf_admin_rate", emp_type, default=0.5)) / 100.0
-        edli_rate = flt(get_category_setting(settings, "edli_rate", emp_type, default=0.5)) / 100.0
-        esi_rate = flt(get_category_setting(settings, "employer_esi_rate", emp_type, default=3.25)) / 100.0
-        employer_pf_ceiling = flt(get_category_setting(settings, "employer_pf_wage_ceiling", emp_type, default=(get_category_setting(settings, "pf_wage_ceiling", emp_type, default=15000.0))))
-        employer_max_pf = flt(get_category_setting(settings, "employer_pf_max_amount", emp_type, default=(employer_pf_ceiling * pf_rate if employer_pf_ceiling > 0 else 1800.0)))
-        esi_ceiling = flt(get_category_setting(settings, "esi_wage_ceiling", emp_type, default=21000.0))
-        enable_bonus = cint(get_category_setting(settings, "enable_bonus_provision", emp_type, default=1))
-        bonus_rate = (flt(get_category_setting(settings, "bonus_provision_rate", emp_type, default=8.33)) / 100.0) if enable_bonus else 0.0
-        enable_el = cint(get_category_setting(settings, "enable_el_provision", emp_type, default=1))
-        el_days = flt(get_category_setting(settings, "el_provision_days_per_year", emp_type, default=15.6)) if enable_el else 0.0
-        admin_edli_basis = None
-        admin_edli_gross_pct = None
-        enable_tea = None
+        enable_employer_statutory = cint(get_category_setting(settings, "enable_employer_statutory", emp_type, default=0))
+        if not enable_employer_statutory:
+            pf_rate = pf_admin_rate = edli_rate = esi_rate = employer_pf_ceiling = employer_max_pf = esi_ceiling = 0.0
+            enable_bonus = enable_el = 0
+            bonus_rate = el_days = 0.0
+            admin_edli_basis = "Statutory PF Wage (Capped at Ceiling)"
+            admin_edli_gross_pct = 0.0
+            enable_tea = enable_lunch = 0
+            tea_rate = lunch_rate = 0.0
+        else:
+            pf_rate = flt(get_category_setting(settings, "employer_pf_rate", emp_type, default=12.0)) / 100.0
+            pf_admin_rate = flt(get_category_setting(settings, "pf_admin_rate", emp_type, default=0.5)) / 100.0
+            edli_rate = flt(get_category_setting(settings, "edli_rate", emp_type, default=0.5)) / 100.0
+            esi_rate = flt(get_category_setting(settings, "employer_esi_rate", emp_type, default=3.25)) / 100.0
+            employer_pf_ceiling = flt(get_category_setting(settings, "employer_pf_wage_ceiling", emp_type, default=(get_category_setting(settings, "pf_wage_ceiling", emp_type, default=15000.0))))
+            employer_max_pf = flt(get_category_setting(settings, "employer_pf_max_amount", emp_type, default=(employer_pf_ceiling * pf_rate if employer_pf_ceiling > 0 else 1800.0)))
+            esi_ceiling = flt(get_category_setting(settings, "esi_wage_ceiling", emp_type, default=21000.0))
+            enable_bonus = cint(get_category_setting(settings, "enable_bonus_provision", emp_type, default=0))
+            bonus_rate = (flt(get_category_setting(settings, "bonus_provision_rate", emp_type, default=8.33)) / 100.0) if enable_bonus else 0.0
+            enable_el = cint(get_category_setting(settings, "enable_el_provision", emp_type, default=0))
+            el_days = flt(get_category_setting(settings, "el_provision_days_per_year", emp_type, default=15.6)) if enable_el else 0.0
+            admin_edli_basis = None
+            admin_edli_gross_pct = None
+            enable_tea = None
         tea_rate = None
         enable_lunch = None
         lunch_rate = None
@@ -2290,7 +2400,7 @@ def preview_salary_slip(employee, start_date, end_date):
     else:
         pf_base_for_employer = earned_gross_salary
 
-    enable_pf = cint(get_category_setting(settings, "enable_auto_pf", emp_type, default=1))
+    enable_pf = cint(get_category_setting(settings, "enable_auto_pf", emp_type, default=0))
     if matched_stat_rule:
         enable_pf = cint(matched_stat_rule.get("enable_auto_pf", 1))
 
@@ -2327,7 +2437,7 @@ def preview_salary_slip(employee, start_date, end_date):
         pf_admin_charges = excel_round(pf_statutory_base * pf_admin_rate)
         edli_charges = excel_round(pf_statutory_base * edli_rate)
 
-    enable_esi = cint(get_category_setting(settings, "enable_auto_esi", emp_type, default=1))
+    enable_esi = cint(get_category_setting(settings, "enable_auto_esi", emp_type, default=0))
     if matched_stat_rule:
         enable_esi = cint(matched_stat_rule.get("enable_auto_esi", 1))
 
@@ -2343,7 +2453,7 @@ def preview_salary_slip(employee, start_date, end_date):
 
     if enable_tea is None:
         is_staff = "staff" in (emp_type or "").lower()
-        enable_tea = cint(get_category_setting(settings, "enable_tea_allowance", emp_type, default=1))
+        enable_tea = cint(get_category_setting(settings, "enable_tea_allowance", emp_type, default=0))
         tea_rate_default = 14.0 if is_staff else 5.0
         tea_rate_val = get_category_setting(settings, "tea_allowance_per_day", emp_type, default=None)
         if tea_rate_val is None or tea_rate_val == "":
@@ -2353,7 +2463,7 @@ def preview_salary_slip(employee, start_date, end_date):
     tea_expenses = float(round(flt(present_days) * tea_rate)) if enable_tea else 0.0
 
     if enable_lunch is None:
-        enable_lunch = cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1))
+        enable_lunch = cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=0))
         lunch_rate_val = get_category_setting(settings, "lunch_allowance_per_meal", emp_type, default=None)
         if lunch_rate_val is None or lunch_rate_val == "":
             lunch_rate_val = get_category_setting(settings, "lunch_allowance_per_day", emp_type, default=None)
@@ -2531,6 +2641,7 @@ def preview_salary_slip(employee, start_date, end_date):
     res["cl_taken"] = leave_info["cl_taken"]
     res["cl_balance"] = leave_info["cl_balance"]
     res["leave_details"] = json.dumps(leave_info["balances"])
+    res["settings_snapshot"] = build_salary_slip_settings_snapshot(settings, emp_type, res)
 
     return res
 
@@ -2711,20 +2822,30 @@ def recalculate_salary_slip_edit(employee, start_date, end_date, earnings=None, 
         enable_lunch = cint(matched_empr_rule.get("enable_lunch_allowance", 1))
         lunch_rate = flt(matched_empr_rule.get("lunch_allowance_per_meal", 50.0))
     else:
-        pf_rate = flt(get_category_setting(settings, "employer_pf_rate", emp_type, default=12.0)) / 100.0
-        pf_admin_rate = flt(get_category_setting(settings, "pf_admin_rate", emp_type, default=0.5)) / 100.0
-        edli_rate = flt(get_category_setting(settings, "edli_rate", emp_type, default=0.5)) / 100.0
-        esi_rate = flt(get_category_setting(settings, "employer_esi_rate", emp_type, default=3.25)) / 100.0
-        employer_pf_ceiling = flt(get_category_setting(settings, "employer_pf_wage_ceiling", emp_type, default=(get_category_setting(settings, "pf_wage_ceiling", emp_type, default=15000.0))))
-        employer_max_pf = flt(get_category_setting(settings, "employer_pf_max_amount", emp_type, default=(employer_pf_ceiling * pf_rate if employer_pf_ceiling > 0 else 1800.0)))
-        esi_ceiling = flt(get_category_setting(settings, "esi_wage_ceiling", emp_type, default=21000.0))
-        enable_bonus = cint(get_category_setting(settings, "enable_bonus_provision", emp_type, default=1))
-        bonus_rate = (flt(get_category_setting(settings, "bonus_provision_rate", emp_type, default=8.33)) / 100.0) if enable_bonus else 0.0
-        enable_el = cint(get_category_setting(settings, "enable_el_provision", emp_type, default=1))
-        el_days = flt(get_category_setting(settings, "el_provision_days_per_year", emp_type, default=15.6)) if enable_el else 0.0
-        admin_edli_basis = None
-        admin_edli_gross_pct = None
-        enable_tea = None
+        enable_employer_statutory = cint(get_category_setting(settings, "enable_employer_statutory", emp_type, default=0))
+        if not enable_employer_statutory:
+            pf_rate = pf_admin_rate = edli_rate = esi_rate = employer_pf_ceiling = employer_max_pf = esi_ceiling = 0.0
+            enable_bonus = enable_el = 0
+            bonus_rate = el_days = 0.0
+            admin_edli_basis = "Statutory PF Wage (Capped at Ceiling)"
+            admin_edli_gross_pct = 0.0
+            enable_tea = enable_lunch = 0
+            tea_rate = lunch_rate = 0.0
+        else:
+            pf_rate = flt(get_category_setting(settings, "employer_pf_rate", emp_type, default=12.0)) / 100.0
+            pf_admin_rate = flt(get_category_setting(settings, "pf_admin_rate", emp_type, default=0.5)) / 100.0
+            edli_rate = flt(get_category_setting(settings, "edli_rate", emp_type, default=0.5)) / 100.0
+            esi_rate = flt(get_category_setting(settings, "employer_esi_rate", emp_type, default=3.25)) / 100.0
+            employer_pf_ceiling = flt(get_category_setting(settings, "employer_pf_wage_ceiling", emp_type, default=(get_category_setting(settings, "pf_wage_ceiling", emp_type, default=15000.0))))
+            employer_max_pf = flt(get_category_setting(settings, "employer_pf_max_amount", emp_type, default=(employer_pf_ceiling * pf_rate if employer_pf_ceiling > 0 else 1800.0)))
+            esi_ceiling = flt(get_category_setting(settings, "esi_wage_ceiling", emp_type, default=21000.0))
+            enable_bonus = cint(get_category_setting(settings, "enable_bonus_provision", emp_type, default=0))
+            bonus_rate = (flt(get_category_setting(settings, "bonus_provision_rate", emp_type, default=8.33)) / 100.0) if enable_bonus else 0.0
+            enable_el = cint(get_category_setting(settings, "enable_el_provision", emp_type, default=0))
+            el_days = flt(get_category_setting(settings, "el_provision_days_per_year", emp_type, default=15.6)) if enable_el else 0.0
+            admin_edli_basis = None
+            admin_edli_gross_pct = None
+            enable_tea = None
         tea_rate = None
         enable_lunch = None
         lunch_rate = None
@@ -2756,7 +2877,7 @@ def recalculate_salary_slip_edit(employee, start_date, end_date, earnings=None, 
     else:
         pf_base_for_employer = earned_gross_salary
 
-    enable_pf = cint(get_category_setting(settings, "enable_auto_pf", emp_type, default=1))
+    enable_pf = cint(get_category_setting(settings, "enable_auto_pf", emp_type, default=0))
     if matched_stat_rule:
         enable_pf = cint(matched_stat_rule.get("enable_auto_pf", 1))
 
@@ -2789,7 +2910,7 @@ def recalculate_salary_slip_edit(employee, start_date, end_date, earnings=None, 
         pf_admin_charges = excel_round(pf_statutory_base * pf_admin_rate)
         edli_charges = excel_round(pf_statutory_base * edli_rate)
 
-    enable_esi = cint(get_category_setting(settings, "enable_auto_esi", emp_type, default=1))
+    enable_esi = cint(get_category_setting(settings, "enable_auto_esi", emp_type, default=0))
     if matched_stat_rule:
         enable_esi = cint(matched_stat_rule.get("enable_auto_esi", 1))
 
@@ -2805,13 +2926,13 @@ def recalculate_salary_slip_edit(employee, start_date, end_date, earnings=None, 
 
     if enable_tea is None:
         is_staff = "staff" in (emp_type or "").lower()
-        enable_tea = cint(get_category_setting(settings, "enable_tea_allowance", emp_type, default=1))
+        enable_tea = cint(get_category_setting(settings, "enable_tea_allowance", emp_type, default=0))
         tea_rate_val = get_category_setting(settings, "tea_allowance_per_day", emp_type, default=None)
         tea_rate = (14.0 if is_staff else 5.0) if (tea_rate_val is None or tea_rate_val == "") else flt(tea_rate_val)
     tea_expenses = float(round(flt(present_days) * tea_rate)) if enable_tea else 0.0
 
     if enable_lunch is None:
-        enable_lunch = cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1))
+        enable_lunch = cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=0))
         lunch_rate_val = get_category_setting(settings, "lunch_allowance_per_meal", emp_type, default=None)
         if lunch_rate_val is None or lunch_rate_val == "":
             lunch_rate_val = get_category_setting(settings, "lunch_allowance_per_day", emp_type, default=None)
@@ -2845,7 +2966,7 @@ def recalculate_salary_slip_edit(employee, start_date, end_date, earnings=None, 
 
     total_monthly_ctc = round(earned_ctc + tea_expenses + lunch_expenses + bonus_provision + el_provision, 2)
 
-    return {
+    ret = {
         "earnings": updated_earnings,
         "deductions": updated_deductions,
         "gross_pay": grand_gross_pay,
@@ -2875,9 +2996,21 @@ def recalculate_salary_slip_edit(employee, start_date, end_date, earnings=None, 
         "pf_admin_rate": round(pf_admin_rate * 100.0, 2),
         "edli_rate": round(edli_rate * 100.0, 2),
         "employer_esi_rate": round(esi_rate * 100.0, 2),
+        "esi_wage_ceiling": esi_ceiling,
+        "employer_pf_wage_ceiling": employer_pf_ceiling,
+        "enable_bonus_provision": enable_bonus,
         "bonus_provision_rate": round(bonus_rate * 100.0, 2) if enable_bonus else 0.0,
+        "enable_el_provision": enable_el,
         "el_provision_days_per_year": el_days if enable_el else 0.0,
+        "enable_workers_tea_allowance": enable_tea,
+        "workers_tea_allowance_per_day": round(tea_rate, 2),
+        "enable_lunch_allowance": enable_lunch,
+        "lunch_allowance_per_meal": round(lunch_rate, 2),
+        "base_gross_pay": round(std_gross_total, 2),
+        "base_total_deduction": round(sum(flt(d.get("standard_amount") or 0) for d in updated_deductions), 2),
     }
+    ret["settings_snapshot"] = build_salary_slip_settings_snapshot(settings, emp_type, ret)
+    return ret
 
 
 @frappe.whitelist()
@@ -2890,6 +3023,16 @@ def get_salary_slip_with_details(name):
     res = doc.as_dict()
     settings = frappe.get_single("HRMS Settings")
     emp_type = (doc.employee_type or res.get("employee_type") or "").lower()
+
+    raw_snapshot = getattr(doc, "settings_snapshot", None)
+    saved_snapshot = None
+    if raw_snapshot:
+        try:
+            parsed_snap = json.loads(raw_snapshot) if isinstance(raw_snapshot, str) else raw_snapshot
+            if isinstance(parsed_snap, dict):
+                saved_snapshot = parsed_snap
+        except Exception:
+            saved_snapshot = None
 
     # Strictly read from Salary Slip document snapshot (no live override from Employee)
     res.update({
@@ -2948,11 +3091,17 @@ def get_salary_slip_with_details(name):
     bonus_rate = (flt(get_category_setting(settings, "bonus_provision_rate", emp_type, default=8.33)) / 100.0)
     el_days = flt(get_category_setting(settings, "el_provision_days_per_year", emp_type, default=14.0 if ("staff" in emp_type) else 15.6))
 
+    snap_earnings_map = (saved_snapshot.get("standard_earnings") or {}) if saved_snapshot else {}
+    snap_deductions_map = (saved_snapshot.get("standard_deductions") or {}) if saved_snapshot else {}
+
     enriched_earnings = []
     for e in doc.earnings:
         item = e.as_dict()
         c_name = e.component_name or e.salary_component or ""
-        std_val = emp_earnings_map.get(c_name, 0.0)
+        if saved_snapshot and c_name in snap_earnings_map:
+            std_val = flt(snap_earnings_map.get(c_name, 0.0))
+        else:
+            std_val = emp_earnings_map.get(c_name, 0.0)
 
         if flt(e.amount) <= 0 and std_val <= 0:
             continue
@@ -2965,7 +3114,10 @@ def get_salary_slip_with_details(name):
     for d in doc.deductions:
         item = d.as_dict()
         c_name = d.component_name or d.salary_component or ""
-        std_val = emp_deductions_map.get(c_name, 0.0)
+        if saved_snapshot and c_name in snap_deductions_map:
+            std_val = flt(snap_deductions_map.get(c_name, 0.0))
+        else:
+            std_val = emp_deductions_map.get(c_name, 0.0)
 
         if flt(d.amount) <= 0 and std_val <= 0:
             continue
@@ -2978,11 +3130,17 @@ def get_salary_slip_with_details(name):
         flt(e["standard_amount"]) for e in enriched_earnings
         if (e.get("component_name") or e.get("salary_component") or "") not in ["Overtime Pay (OT)", "Overtime Allowance", "Attendance Bonus"]
     )
-    res["base_gross_pay"] = computed_base_gross or base_gross_total or sum(
-        flt(e.amount) for e in doc.earnings
-        if (e.component_name or e.salary_component or "") not in ["Overtime Pay (OT)", "Overtime Allowance", "Attendance Bonus"]
-    )
-    res["base_total_deduction"] = base_deductions_total
+    if saved_snapshot and saved_snapshot.get("base_gross_pay") is not None:
+        res["base_gross_pay"] = flt(saved_snapshot.get("base_gross_pay"))
+    else:
+        res["base_gross_pay"] = computed_base_gross or base_gross_total or sum(
+            flt(e.amount) for e in doc.earnings
+            if (e.component_name or e.salary_component or "") not in ["Overtime Pay (OT)", "Overtime Allowance", "Attendance Bonus"]
+        )
+    if saved_snapshot and saved_snapshot.get("base_total_deduction") is not None:
+        res["base_total_deduction"] = flt(saved_snapshot.get("base_total_deduction"))
+    else:
+        res["base_total_deduction"] = base_deductions_total
     res["base_net_pay"] = res["base_gross_pay"] - res["base_total_deduction"]
 
     # ── Employer Contributions & CTC ──────────────────────────────────────────
@@ -3069,18 +3227,27 @@ def get_salary_slip_with_details(name):
         el_days = 0.0
         tea_rate = 0.0
     else:
-        enable_bonus = cint(get_category_setting(settings, "enable_bonus_provision", emp_type, default=1))
-        bonus_rate = (flt(get_category_setting(settings, "bonus_provision_rate", emp_type, default=8.33)) / 100.0) if enable_bonus else 0.0
-        enable_el = cint(get_category_setting(settings, "enable_el_provision", emp_type, default=1))
-        el_days = flt(get_category_setting(settings, "el_provision_days_per_year", emp_type, default=15.6)) if enable_el else 0.0
-
-        is_staff = "staff" in (emp_type or "").lower()
-        tea_rate_default = 14.0 if is_staff else 5.0
-        tea_rate_val = get_category_setting(settings, "tea_allowance_per_day", emp_type, default=None)
-        if tea_rate_val is None or tea_rate_val == "":
-            tea_rate = tea_rate_default
+        enable_employer_statutory = cint(get_category_setting(settings, "enable_employer_statutory", emp_type, default=0))
+        if not enable_employer_statutory:
+            pf_rate = pf_admin_rate = edli_rate = esi_rate = 0.0
+            enable_bonus = 0
+            bonus_rate = 0.0
+            enable_el = 0
+            el_days = 0.0
+            tea_rate = 0.0
         else:
-            tea_rate = flt(tea_rate_val)
+            enable_bonus = cint(get_category_setting(settings, "enable_bonus_provision", emp_type, default=0))
+            bonus_rate = (flt(get_category_setting(settings, "bonus_provision_rate", emp_type, default=8.33)) / 100.0) if enable_bonus else 0.0
+            enable_el = cint(get_category_setting(settings, "enable_el_provision", emp_type, default=0))
+            el_days = flt(get_category_setting(settings, "el_provision_days_per_year", emp_type, default=15.6)) if enable_el else 0.0
+
+            is_staff = "staff" in (emp_type or "").lower()
+            tea_rate_default = 14.0 if is_staff else 5.0
+            tea_rate_val = get_category_setting(settings, "tea_allowance_per_day", emp_type, default=None)
+            if tea_rate_val is None or tea_rate_val == "":
+                tea_rate = tea_rate_default
+            else:
+                tea_rate = flt(tea_rate_val)
 
     earnings_list = doc.earnings if hasattr(doc, "earnings") else []
     has_bonus_in_earnings = any(
@@ -3131,8 +3298,8 @@ def get_salary_slip_with_details(name):
         earned_ctc = flt(getattr(doc, "earned_ctc", 0.0)) or round(gross_val + total_employer_contrib, 2)
         total_monthly_ctc = flt(getattr(doc, "total_monthly_ctc", 0.0)) or round(earned_ctc + tea_expenses + lunch_expenses + bonus_provision + el_provision, 2)
 
-        enable_tea = 1 if tea_expenses > 0 else (cint(get_category_setting(settings, "enable_tea_allowance", emp_type, default=1)) if is_builtin_employee_type(emp_type) else 0)
-        enable_lunch = 1 if (lunch_expenses > 0 or canteen_meals_count > 0) else (cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1)) if is_builtin_employee_type(emp_type) else 0)
+        enable_tea = 1 if tea_expenses > 0 else (cint(get_category_setting(settings, "enable_tea_allowance", emp_type, default=0)) if is_builtin_employee_type(emp_type) else 0)
+        enable_lunch = 1 if (lunch_expenses > 0 or canteen_meals_count > 0) else (cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=0)) if is_builtin_employee_type(emp_type) else 0)
 
         # Query canteen entries history for display purposes only
         canteen_entries = []
@@ -3157,7 +3324,7 @@ def get_salary_slip_with_details(name):
                 canteen_meals_count = sum(flt(e.get("meal_count") or 1) for e in canteen_entries)
     else:
         # Fallback dynamic calculation for legacy drafts that were saved before CTC implementation
-        enable_pf = cint(get_category_setting(settings, "enable_auto_pf", emp_type, default=1)) if is_builtin_employee_type(emp_type) else 0
+        enable_pf = cint(get_category_setting(settings, "enable_auto_pf", emp_type, default=0)) if is_builtin_employee_type(emp_type) else 0
         pf_no = getattr(doc, "pf_number", None) or (emp.get("pf_number") if emp else None)
         has_pf_component = False
         if hasattr(doc, "deductions") and doc.deductions:
@@ -3199,7 +3366,7 @@ def get_salary_slip_with_details(name):
             pf_admin_charges = excel_round(pf_statutory_base * pf_admin_rate)
             edli_charges = excel_round(pf_statutory_base * edli_rate)
 
-        enable_esi = cint(get_category_setting(settings, "enable_auto_esi", emp_type, default=1)) if is_builtin_employee_type(emp_type) else 0
+        enable_esi = cint(get_category_setting(settings, "enable_auto_esi", emp_type, default=0)) if is_builtin_employee_type(emp_type) else 0
         esi_no = getattr(doc, "esi_no", None) or (emp.get("esi_no") if emp else None)
         has_esi_component = False
         if hasattr(doc, "deductions") and doc.deductions:
@@ -3221,13 +3388,13 @@ def get_salary_slip_with_details(name):
 
         enable_tea = (
             cint(_matched_empr_details.get("enable_tea_allowance", 1)) if _empr_details_active
-            else (cint(get_category_setting(settings, "enable_tea_allowance", emp_type, default=1)) if is_builtin_employee_type(emp_type) else 0)
+            else (cint(get_category_setting(settings, "enable_tea_allowance", emp_type, default=0)) if is_builtin_employee_type(emp_type) else 0)
         )
         tea_expenses = float(round(present_days_val * tea_rate)) if enable_tea else 0.0
 
         enable_lunch = (
             cint(_matched_empr_details.get("enable_lunch_allowance", 1)) if _empr_details_active
-            else (cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=1)) if is_builtin_employee_type(emp_type) else 0)
+            else (cint(get_category_setting(settings, "enable_lunch_allowance", emp_type, default=0)) if is_builtin_employee_type(emp_type) else 0)
         )
         lunch_rate_val = get_category_setting(settings, "lunch_allowance_per_meal", emp_type, default=None)
         if lunch_rate_val is None or lunch_rate_val == "":
@@ -3289,26 +3456,28 @@ def get_salary_slip_with_details(name):
         "lunch_expenses": lunch_expenses,
         "lunch_count": canteen_meals_count,
         "canteen_meals_count": canteen_meals_count,
-        "lunch_rate": lunch_rate,
-        "enable_lunch_allowance": enable_lunch,
+        "lunch_rate": saved_snapshot.get("lunch_allowance_per_meal") if (saved_snapshot and saved_snapshot.get("lunch_allowance_per_meal") is not None) else lunch_rate,
+        "enable_lunch_allowance": saved_snapshot.get("enable_lunch_allowance") if (saved_snapshot and saved_snapshot.get("enable_lunch_allowance") is not None) else enable_lunch,
         "canteen_entries_details": canteen_entries,
         "total_employer_contribution": total_employer_contrib,
         "bonus_provision": bonus_provision,
         "el_provision": el_provision,
         "total_monthly_ctc": total_monthly_ctc,
         "total_ctc": total_monthly_ctc,
-        "employer_pf_rate": round(pf_rate * 100.0, 2),
-        "pf_admin_rate": round(pf_admin_rate * 100.0, 2),
-        "edli_rate": round(edli_rate * 100.0, 2),
-        "employer_esi_rate": round(esi_rate * 100.0, 2),
-        "esi_wage_ceiling": esi_ceiling,
-        "employer_pf_wage_ceiling": employer_pf_ceiling,
-        "enable_bonus_provision": enable_bonus,
-        "bonus_provision_rate": round(bonus_rate * 100.0, 2) if enable_bonus else 0.0,
-        "enable_el_provision": enable_el,
-        "el_provision_days_per_year": el_days if enable_el else 0.0,
-        "enable_workers_tea_allowance": enable_tea,
-        "workers_tea_allowance_per_day": round(tea_rate, 2),
+        "employer_pf_rate": saved_snapshot.get("employer_pf_rate") if (saved_snapshot and saved_snapshot.get("employer_pf_rate") is not None) else round(pf_rate * 100.0, 2),
+        "pf_admin_rate": saved_snapshot.get("pf_admin_rate") if (saved_snapshot and saved_snapshot.get("pf_admin_rate") is not None) else round(pf_admin_rate * 100.0, 2),
+        "edli_rate": saved_snapshot.get("edli_rate") if (saved_snapshot and saved_snapshot.get("edli_rate") is not None) else round(edli_rate * 100.0, 2),
+        "employer_esi_rate": saved_snapshot.get("employer_esi_rate") if (saved_snapshot and saved_snapshot.get("employer_esi_rate") is not None) else round(esi_rate * 100.0, 2),
+        "esi_wage_ceiling": saved_snapshot.get("esi_wage_ceiling") if (saved_snapshot and saved_snapshot.get("esi_wage_ceiling") is not None) else esi_ceiling,
+        "employer_pf_wage_ceiling": saved_snapshot.get("employer_pf_wage_ceiling") if (saved_snapshot and saved_snapshot.get("employer_pf_wage_ceiling") is not None) else employer_pf_ceiling,
+        "enable_bonus_provision": saved_snapshot.get("enable_bonus_provision") if (saved_snapshot and saved_snapshot.get("enable_bonus_provision") is not None) else enable_bonus,
+        "bonus_provision_rate": saved_snapshot.get("bonus_provision_rate") if (saved_snapshot and saved_snapshot.get("bonus_provision_rate") is not None) else (round(bonus_rate * 100.0, 2) if enable_bonus else 0.0),
+        "enable_el_provision": saved_snapshot.get("enable_el_provision") if (saved_snapshot and saved_snapshot.get("enable_el_provision") is not None) else enable_el,
+        "el_provision_days_per_year": saved_snapshot.get("el_provision_days_per_year") if (saved_snapshot and saved_snapshot.get("el_provision_days_per_year") is not None) else (el_days if enable_el else 0.0),
+        "enable_workers_tea_allowance": saved_snapshot.get("enable_workers_tea_allowance") if (saved_snapshot and saved_snapshot.get("enable_workers_tea_allowance") is not None) else enable_tea,
+        "workers_tea_allowance_per_day": saved_snapshot.get("workers_tea_allowance_per_day") if (saved_snapshot and saved_snapshot.get("workers_tea_allowance_per_day") is not None) else round(tea_rate, 2),
+        "ot_rule_snapshot": saved_snapshot.get("ot_rule_snapshot") if saved_snapshot else None,
+        "settings_snapshot": raw_snapshot or "",
         "enable_employee_tea_deduction": (
             cint(matched_stat_rule.get("enable_employee_tea_deduction", 0))
             if (matched_stat_rule and matched_stat_rule.get("enabled", 1) not in [0, "0", False])
@@ -3375,11 +3544,11 @@ def get_salary_slip_with_details(name):
     end_date   = getdate(doc.pay_period_end)
 
     settings          = frappe.get_single("HRMS Settings")
-    calc_source       = getattr(doc, "calc_source", None) or settings.salary_calculation_source or "Attendance"
-    leave_calc_source = getattr(settings, "salary_leave_calculation_source", None) or "Via Leave Application"
-    holiday_handling  = getattr(doc, "holiday_handling", None) or settings.salary_holiday_handling or "Include in Working Days"
-    working_days_basis = getattr(doc, "working_days_basis", None) or settings.salary_working_days_basis or "Actual Days in Month"
-    fixed_working_days = getattr(doc, "fixed_working_days", None) or flt(settings.salary_fixed_working_days) or 26.0
+    calc_source       = (saved_snapshot.get("calc_source") if saved_snapshot else None) or getattr(doc, "calc_source", None) or settings.salary_calculation_source or "Attendance"
+    leave_calc_source = (saved_snapshot.get("leave_calc_source") if saved_snapshot else None) or getattr(settings, "salary_leave_calculation_source", None) or "Via Leave Application"
+    holiday_handling  = (saved_snapshot.get("holiday_handling") if saved_snapshot else None) or getattr(doc, "holiday_handling", None) or settings.salary_holiday_handling or "Include in Working Days"
+    working_days_basis = (saved_snapshot.get("working_days_basis") if saved_snapshot else None) or getattr(doc, "working_days_basis", None) or settings.salary_working_days_basis or "Actual Days in Month"
+    fixed_working_days = (saved_snapshot.get("fixed_working_days") if saved_snapshot else None) or getattr(doc, "fixed_working_days", None) or flt(settings.salary_fixed_working_days) or 26.0
     present_threshold = flt(settings.salary_slip_present_threshold) or 5.0
     half_day_threshold= flt(settings.salary_slip_half_day_threshold) or 3.0
 
@@ -3793,6 +3962,7 @@ def generate_salary_slips_from_employee(year=None, month=None, employees=None, s
                 "cl_allocated": data.get("cl_allocated", 0.0),
                 "cl_taken": data.get("cl_taken", 0.0),
                 "cl_balance": data.get("cl_balance", 0.0),
+                "settings_snapshot": data.get("settings_snapshot") or "",
                 "status": "Draft"
             })
 

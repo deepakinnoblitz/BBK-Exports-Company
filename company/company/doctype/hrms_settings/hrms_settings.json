@@ -22,37 +22,7 @@
   "salary_slip_present_threshold",
   "salary_slip_half_day_threshold",
   "salary_slip_absent_threshold",
-  "pt_deduction_frequency",
-  "pt_half_yearly_months",
-  "pt_slabs",
-  "enable_auto_pf",
-  "employee_pf_rate",
-  "pf_wage_ceiling",
-  "pf_wage_basis",
-  "enable_auto_esi",
-  "employee_esi_rate",
-  "esi_wage_ceiling",
-  "esi_rounding_method",
-  "employer_pf_rate",
-  "pf_admin_rate",
-  "edli_rate",
-  "employer_esi_rate",
-  "enable_bonus_provision",
-  "bonus_provision_rate",
-  "enable_el_provision",
-  "el_provision_days_per_year",
-  "enable_workers_tea_allowance",
-  "apply_pf_ceiling",
-  "enable_tea_allowance",
-  "tea_allowance_per_day",
-  "enable_lunch_allowance",
-  "lunch_allowance_per_meal",
-  "lunch_allowance_per_day",
-  "pt_deduction_component",
-  "pf_deduction_component",
-  "esi_deduction_component",
-  "tea_deduction_component",
-  "canteen_deduction_component",
+  "lwf_settings_section",
   "enable_lwf",
   "lwf_deduction_component",
   "lwf_state",
@@ -65,6 +35,7 @@
   "lwf_deduction_frequency",
   "lwf_applicable_categories",
   "lwf_wage_basis",
+  "tds_settings_section",
   "enable_tds",
   "tds_tan",
   "tds_pan",
@@ -81,26 +52,36 @@
   "tds_old_regime_slabs",
   "tds_lock_declarations_date",
   "tds_applicable_categories",
-  "enable_employee_tea_deduction",
-  "employee_tea_deduction_per_day",
-  "enable_employee_canteen_deduction",
-  "employee_canteen_deduction_per_meal",
+  "custom_rules_section",
   "custom_salary_component_rules",
   "staff_ctc_settings_section",
+  "staff_ctc_pt_section",
   "staff_ctc_enable_pt",
   "staff_ctc_pt_deduction_frequency",
   "staff_ctc_pt_half_yearly_months",
   "staff_ctc_pt_slabs",
+  "staff_ctc_pt_deduction_component",
+  "staff_ctc_emp_statutory_section",
   "staff_ctc_enable_auto_pf",
   "staff_ctc_apply_pf_ceiling",
   "staff_ctc_employee_pf_rate",
   "staff_ctc_pf_wage_ceiling",
   "staff_ctc_employee_pf_max_amount",
   "staff_ctc_pf_wage_basis",
+  "staff_ctc_pf_deduction_component",
   "staff_ctc_enable_auto_esi",
   "staff_ctc_employee_esi_rate",
   "staff_ctc_esi_wage_ceiling",
   "staff_ctc_esi_rounding_method",
+  "staff_ctc_esi_deduction_component",
+  "staff_ctc_enable_employee_tea_deduction",
+  "staff_ctc_employee_tea_deduction_per_day",
+  "staff_ctc_tea_deduction_component",
+  "staff_ctc_enable_employee_canteen_deduction",
+  "staff_ctc_employee_canteen_deduction_per_meal",
+  "staff_ctc_canteen_deduction_component",
+  "staff_ctc_empr_statutory_section",
+  "staff_ctc_enable_employer_statutory",
   "staff_ctc_employer_pf_rate",
   "staff_ctc_employer_pf_wage_ceiling",
   "staff_ctc_employer_pf_max_amount",
@@ -113,30 +94,34 @@
   "staff_ctc_tea_allowance_per_day",
   "staff_ctc_enable_lunch_allowance",
   "staff_ctc_lunch_allowance_per_meal",
-  "staff_ctc_enable_employee_tea_deduction",
-  "staff_ctc_employee_tea_deduction_per_day",
-  "staff_ctc_enable_employee_canteen_deduction",
-  "staff_ctc_employee_canteen_deduction_per_meal",
-  "staff_ctc_pt_deduction_component",
-  "staff_ctc_pf_deduction_component",
-  "staff_ctc_esi_deduction_component",
-  "staff_ctc_tea_deduction_component",
-  "staff_ctc_canteen_deduction_component",
   "staff_non_ctc_settings_section",
+  "staff_non_ctc_pt_section",
   "staff_non_ctc_enable_pt",
   "staff_non_ctc_pt_deduction_frequency",
   "staff_non_ctc_pt_half_yearly_months",
   "staff_non_ctc_pt_slabs",
+  "staff_non_ctc_pt_deduction_component",
+  "staff_non_ctc_emp_statutory_section",
   "staff_non_ctc_enable_auto_pf",
   "staff_non_ctc_apply_pf_ceiling",
   "staff_non_ctc_employee_pf_rate",
   "staff_non_ctc_pf_wage_ceiling",
   "staff_non_ctc_employee_pf_max_amount",
   "staff_non_ctc_pf_wage_basis",
+  "staff_non_ctc_pf_deduction_component",
   "staff_non_ctc_enable_auto_esi",
   "staff_non_ctc_employee_esi_rate",
   "staff_non_ctc_esi_wage_ceiling",
   "staff_non_ctc_esi_rounding_method",
+  "staff_non_ctc_esi_deduction_component",
+  "staff_non_ctc_enable_employee_tea_deduction",
+  "staff_non_ctc_employee_tea_deduction_per_day",
+  "staff_non_ctc_tea_deduction_component",
+  "staff_non_ctc_enable_employee_canteen_deduction",
+  "staff_non_ctc_employee_canteen_deduction_per_meal",
+  "staff_non_ctc_canteen_deduction_component",
+  "staff_non_ctc_empr_statutory_section",
+  "staff_non_ctc_enable_employer_statutory",
   "staff_non_ctc_employer_pf_rate",
   "staff_non_ctc_employer_pf_wage_ceiling",
   "staff_non_ctc_employer_pf_max_amount",
@@ -153,32 +138,38 @@
   "staff_non_ctc_tea_allowance_per_day",
   "staff_non_ctc_enable_lunch_allowance",
   "staff_non_ctc_lunch_allowance_per_meal",
-  "staff_non_ctc_enable_employee_tea_deduction",
-  "staff_non_ctc_employee_tea_deduction_per_day",
-  "staff_non_ctc_enable_employee_canteen_deduction",
-  "staff_non_ctc_employee_canteen_deduction_per_meal",
-  "staff_non_ctc_pt_deduction_component",
-  "staff_non_ctc_pf_deduction_component",
-  "staff_non_ctc_esi_deduction_component",
-  "staff_non_ctc_tea_deduction_component",
-  "staff_non_ctc_canteen_deduction_component",
   "workers_settings_section",
-  "workers_ot_rate_multiplier",
-  "workers_attendance_bonus",
-  "workers_tea_allowance_per_day",
+  "workers_pt_section",
   "workers_enable_pt",
   "workers_pt_deduction_frequency",
   "workers_pt_half_yearly_months",
   "workers_pt_slabs",
+  "workers_pt_deduction_component",
+  "workers_emp_statutory_section",
   "workers_enable_auto_pf",
+  "workers_apply_pf_ceiling",
   "workers_employee_pf_rate",
   "workers_pf_wage_ceiling",
   "workers_employee_pf_max_amount",
   "workers_pf_wage_basis",
+  "workers_pf_deduction_component",
   "workers_enable_auto_esi",
   "workers_employee_esi_rate",
   "workers_esi_wage_ceiling",
   "workers_esi_rounding_method",
+  "workers_esi_deduction_component",
+  "workers_enable_employee_tea_deduction",
+  "workers_employee_tea_deduction_per_day",
+  "workers_tea_deduction_component",
+  "workers_enable_employee_canteen_deduction",
+  "workers_employee_canteen_deduction_per_meal",
+  "workers_canteen_deduction_component",
+  "workers_ot_bonus_section",
+  "workers_enable_overtime",
+  "workers_ot_rate_multiplier",
+  "workers_attendance_bonus",
+  "workers_empr_statutory_section",
+  "workers_enable_employer_statutory",
   "workers_employer_pf_rate",
   "workers_employer_pf_wage_ceiling",
   "workers_employer_pf_max_amount",
@@ -189,72 +180,83 @@
   "workers_bonus_provision_rate",
   "workers_enable_el_provision",
   "workers_el_provision_days_per_year",
-  "workers_apply_pf_ceiling",
   "workers_enable_tea_allowance",
+  "workers_tea_allowance_per_day",
   "workers_enable_lunch_allowance",
   "workers_lunch_allowance_per_meal",
-  "workers_enable_employee_tea_deduction",
-  "workers_employee_tea_deduction_per_day",
-  "workers_enable_employee_canteen_deduction",
-  "workers_employee_canteen_deduction_per_meal",
-  "workers_pt_deduction_component",
-  "workers_pf_deduction_component",
-  "workers_esi_deduction_component",
-  "workers_tea_deduction_component",
-  "workers_canteen_deduction_component",
   "drivers_settings_section",
-  "drivers_salary_working_days_basis",
-  "drivers_fixed_working_days",
+  "drivers_pt_section",
   "drivers_enable_pt",
   "drivers_pt_deduction_frequency",
   "drivers_pt_half_yearly_months",
   "drivers_pt_slabs",
+  "drivers_pt_deduction_component",
+  "drivers_emp_statutory_section",
   "drivers_enable_auto_pf",
   "drivers_employee_pf_rate",
   "drivers_pf_wage_ceiling",
   "drivers_employee_pf_max_amount",
   "drivers_pf_wage_basis",
+  "drivers_pf_deduction_component",
   "drivers_enable_auto_esi",
   "drivers_employee_esi_rate",
   "drivers_esi_wage_ceiling",
   "drivers_esi_rounding_method",
+  "drivers_esi_deduction_component",
+  "drivers_enable_employee_tea_deduction",
+  "drivers_employee_tea_deduction_per_day",
+  "drivers_tea_deduction_component",
+  "drivers_enable_employee_canteen_deduction",
+  "drivers_employee_canteen_deduction_per_meal",
+  "drivers_canteen_deduction_component",
+  "drivers_ot_bonus_section",
+  "drivers_enable_overtime",
   "drivers_ot_rate_multiplier",
+  "drivers_empr_statutory_section",
+  "drivers_enable_employer_statutory",
   "drivers_employer_pf_rate",
   "drivers_employer_pf_wage_ceiling",
   "drivers_employer_pf_max_amount",
   "drivers_pf_admin_rate",
   "drivers_edli_rate",
   "drivers_employer_esi_rate",
-  "drivers_enable_tea_allowance",
-  "drivers_tea_allowance_per_day",
   "drivers_enable_bonus_provision",
   "drivers_bonus_provision_rate",
   "drivers_enable_el_provision",
   "drivers_el_provision_days_per_year",
-  "drivers_enable_employee_tea_deduction",
-  "drivers_employee_tea_deduction_per_day",
-  "drivers_enable_employee_canteen_deduction",
-  "drivers_employee_canteen_deduction_per_meal",
-  "drivers_pt_deduction_component",
-  "drivers_pf_deduction_component",
-  "drivers_esi_deduction_component",
-  "drivers_tea_deduction_component",
-  "drivers_canteen_deduction_component",
+  "drivers_enable_tea_allowance",
+  "drivers_tea_allowance_per_day",
   "north_indian_settings_section",
-  "north_indian_ot_rate",
+  "north_indian_pt_section",
   "north_indian_enable_pt",
   "north_indian_pt_deduction_frequency",
   "north_indian_pt_half_yearly_months",
   "north_indian_pt_slabs",
+  "north_indian_pt_deduction_component",
+  "north_indian_emp_statutory_section",
   "north_indian_enable_auto_pf",
+  "north_indian_apply_pf_ceiling",
   "north_indian_employee_pf_rate",
   "north_indian_pf_wage_ceiling",
   "north_indian_employee_pf_max_amount",
   "north_indian_pf_wage_basis",
+  "north_indian_pf_deduction_component",
   "north_indian_enable_auto_esi",
   "north_indian_employee_esi_rate",
   "north_indian_esi_wage_ceiling",
   "north_indian_esi_rounding_method",
+  "north_indian_esi_deduction_component",
+  "north_indian_enable_employee_tea_deduction",
+  "north_indian_employee_tea_deduction_per_day",
+  "north_indian_tea_deduction_component",
+  "north_indian_enable_employee_canteen_deduction",
+  "north_indian_employee_canteen_deduction_per_meal",
+  "north_indian_canteen_deduction_component",
+  "north_indian_ot_bonus_section",
+  "north_indian_enable_overtime",
+  "north_indian_ot_rate",
+  "north_indian_empr_statutory_section",
+  "north_indian_enable_employer_statutory",
   "north_indian_employer_pf_rate",
   "north_indian_employer_pf_wage_ceiling",
   "north_indian_employer_pf_max_amount",
@@ -265,20 +267,10 @@
   "north_indian_bonus_provision_rate",
   "north_indian_enable_el_provision",
   "north_indian_el_provision_days_per_year",
-  "north_indian_apply_pf_ceiling",
   "north_indian_enable_tea_allowance",
   "north_indian_tea_allowance_per_day",
   "north_indian_enable_lunch_allowance",
   "north_indian_lunch_allowance_per_meal",
-  "north_indian_enable_employee_tea_deduction",
-  "north_indian_employee_tea_deduction_per_day",
-  "north_indian_enable_employee_canteen_deduction",
-  "north_indian_employee_canteen_deduction_per_meal",
-  "north_indian_pt_deduction_component",
-  "north_indian_pf_deduction_component",
-  "north_indian_esi_deduction_component",
-  "north_indian_tea_deduction_component",
-  "north_indian_canteen_deduction_component",
   "custom_rules_settings_section",
   "bonus_schemes",
   "other_overtime_rules",
@@ -412,205 +404,13 @@
    "label": "Absent Threshold (Hours)"
   },
   {
-   "default": "Half-Yearly Deduction",
-   "fieldname": "pt_deduction_frequency",
-   "fieldtype": "Select",
-   "label": "Professional Tax (PT) Frequency",
-   "options": "Half-Yearly Deduction\nEvery Month Deduction"
+   "fieldname": "lwf_settings_section",
+   "fieldtype": "Section Break",
+   "label": "LWF Settings",
+   "collapsible": 1
   },
   {
-   "default": "April, September",
-   "depends_on": "eval:doc.pt_deduction_frequency == 'Half-Yearly Deduction'",
-   "fieldname": "pt_half_yearly_months",
-   "fieldtype": "Select",
-   "label": "PT Half-Yearly Cycle Months",
-   "options": "April, September\nMarch, September\nApril, October"
-  },
-  {
-   "default": "[{\"from_amount\": 0, \"to_amount\": 20000, \"tax_amount\": 0}, {\"from_amount\": 20001, \"to_amount\": 30000, \"tax_amount\": 155}, {\"from_amount\": 30001, \"to_amount\": 45000, \"tax_amount\": 375}, {\"from_amount\": 45001, \"to_amount\": 60000, \"tax_amount\": 750}, {\"from_amount\": 60001, \"to_amount\": 75000, \"tax_amount\": 1115}, {\"from_amount\": 75001, \"to_amount\": null, \"tax_amount\": 1250}]",
-   "fieldname": "pt_slabs",
-   "fieldtype": "Long Text",
-   "label": "PT Slabs Configuration"
-  },
-  {
-   "default": "1",
-   "fieldname": "enable_auto_pf",
-   "fieldtype": "Check",
-   "label": "Enable Auto Employee PF Calculation"
-  },
-  {
-   "default": "12",
-   "depends_on": "eval:doc.enable_auto_pf == 1",
-   "fieldname": "employee_pf_rate",
-   "fieldtype": "Float",
-   "label": "Employee PF Contribution Rate (%)"
-  },
-  {
-   "default": "15000",
-   "depends_on": "eval:doc.enable_auto_pf == 1",
-   "fieldname": "pf_wage_ceiling",
-   "fieldtype": "Currency",
-   "label": "PF Statutory Wage Ceiling (\u20b9)"
-  },
-  {
-   "default": "[\"Basic Pay\", \"DA\", \"Other Allowance\"]",
-   "depends_on": "eval:doc.enable_auto_pf == 1",
-   "fieldname": "pf_wage_basis",
-   "fieldtype": "Small Text",
-   "label": "PF Wage Basis Components"
-  },
-  {
-   "default": "1",
-   "fieldname": "enable_auto_esi",
-   "fieldtype": "Check",
-   "label": "Enable Auto Employee ESI Calculation"
-  },
-  {
-   "default": "0.75",
-   "depends_on": "eval:doc.enable_auto_esi == 1",
-   "fieldname": "employee_esi_rate",
-   "fieldtype": "Float",
-   "label": "Employee ESI Contribution Rate (%)"
-  },
-  {
-   "default": "21000",
-   "depends_on": "eval:doc.enable_auto_esi == 1",
-   "fieldname": "esi_wage_ceiling",
-   "fieldtype": "Currency",
-   "label": "ESI Statutory Wage Ceiling (\u20b9)"
-  },
-  {
-   "default": "Round Up to Next Rupee (ROUNDUP / CEIL)",
-   "depends_on": "eval:doc.enable_auto_esi == 1",
-   "fieldname": "esi_rounding_method",
-   "fieldtype": "Select",
-   "label": "ESI Rounding Method",
-   "options": "Round Up to Next Rupee (ROUNDUP / CEIL)\nStandard Nearest Rupee (ROUND)"
-  },
-  {
-   "default": "12",
-   "fieldname": "employer_pf_rate",
-   "fieldtype": "Float",
-   "label": "Employer PF Contribution Rate (%)"
-  },
-  {
-   "default": "0.5",
-   "fieldname": "pf_admin_rate",
-   "fieldtype": "Float",
-   "label": "PF Admin Charges Rate (%)"
-  },
-  {
-   "default": "0.5",
-   "fieldname": "edli_rate",
-   "fieldtype": "Float",
-   "label": "EDLI Charges Rate (%)"
-  },
-  {
-   "default": "3.25",
-   "fieldname": "employer_esi_rate",
-   "fieldtype": "Float",
-   "label": "Employer ESI Contribution Rate (%)"
-  },
-  {
-   "default": "1",
-   "fieldname": "enable_bonus_provision",
-   "fieldtype": "Check",
-   "label": "Enable Bonus Provision"
-  },
-  {
-   "default": "8.33",
-   "depends_on": "eval:doc.enable_bonus_provision == 1",
-   "fieldname": "bonus_provision_rate",
-   "fieldtype": "Float",
-   "label": "Bonus Provision Rate (%)"
-  },
-  {
-   "default": "1",
-   "fieldname": "enable_el_provision",
-   "fieldtype": "Check",
-   "label": "Enable Earned Leave (EL) Provision"
-  },
-  {
-   "default": "15.6",
-   "depends_on": "eval:doc.enable_el_provision == 1",
-   "fieldname": "el_provision_days_per_year",
-   "fieldtype": "Float",
-   "label": "EL Provision Days / Year"
-  },
-  {
-   "default": "1",
-   "fieldname": "enable_workers_tea_allowance",
-   "fieldtype": "Check",
-   "label": "Enable Workers Tea Expenses"
-  },
-  {
-   "fieldname": "apply_pf_ceiling",
-   "fieldtype": "Check",
-   "label": "Apply PF Wage Ceiling",
-   "default": "1"
-  },
-  {
-   "default": "1",
-   "fieldname": "enable_tea_allowance",
-   "fieldtype": "Check",
-   "label": "Enable Tea Allowance"
-  },
-  {
-   "default": "14",
-   "fieldname": "tea_allowance_per_day",
-   "fieldtype": "Currency",
-   "label": "Tea Allowance (\u20b9/Day)"
-  },
-  {
-   "default": "1",
-   "fieldname": "enable_lunch_allowance",
-   "fieldtype": "Check",
-   "label": "Enable Lunch Allowance"
-  },
-  {
-   "default": "50",
-   "fieldname": "lunch_allowance_per_meal",
-   "fieldtype": "Currency",
-   "label": "Lunch Allowance (\u20b9/Meal)"
-  },
-  {
-   "default": "50",
-   "fieldname": "lunch_allowance_per_day",
-   "fieldtype": "Currency",
-   "label": "Lunch Allowance (\u20b9/Day)"
-  },
-  {
-   "default": "Prof.Tax",
-   "fieldname": "pt_deduction_component",
-   "fieldtype": "Data",
-   "label": "PT Deduction Salary Component"
-  },
-  {
-   "default": "PF",
-   "fieldname": "pf_deduction_component",
-   "fieldtype": "Data",
-   "label": "Employee PF Deduction Salary Component"
-  },
-  {
-   "default": "ESI",
-   "fieldname": "esi_deduction_component",
-   "fieldtype": "Data",
-   "label": "Employee ESI Deduction Salary Component"
-  },
-  {
-   "default": "Tea Deduction",
-   "fieldname": "tea_deduction_component",
-   "fieldtype": "Data",
-   "label": "Tea Deduction Salary Component"
-  },
-  {
-   "default": "Canteen Deduction",
-   "fieldname": "canteen_deduction_component",
-   "fieldtype": "Data",
-   "label": "Canteen Deduction Salary Component"
-  },
-  {
-   "default": "1",
+   "default": "0",
    "fieldname": "enable_lwf",
    "fieldtype": "Check",
    "label": "Enable LWF Auto-Calculation"
@@ -619,72 +419,89 @@
    "default": "Labour Welfare Fund",
    "fieldname": "lwf_deduction_component",
    "fieldtype": "Data",
-   "label": "LWF Deduction Salary Component"
+   "label": "LWF Deduction Salary Component",
+   "depends_on": "eval:doc.enable_lwf == 1"
   },
   {
    "default": "Tamil Nadu",
    "fieldname": "lwf_state",
    "fieldtype": "Data",
-   "label": "LWF State / Governing Board"
+   "label": "LWF State / Governing Board",
+   "depends_on": "eval:doc.enable_lwf == 1"
   },
   {
    "default": "December",
    "fieldname": "lwf_deduction_month",
    "fieldtype": "Select",
    "label": "LWF Deduction Month",
-   "options": "January\nFebruary\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\nNovember\nDecember"
+   "options": "January\nFebruary\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\nNovember\nDecember",
+   "depends_on": "eval:doc.enable_lwf == 1"
   },
   {
    "default": "31st January",
    "fieldname": "lwf_remittance_deadline",
    "fieldtype": "Data",
-   "label": "LWF Remittance Deadline"
+   "label": "LWF Remittance Deadline",
+   "depends_on": "eval:doc.enable_lwf == 1"
   },
   {
    "default": "20.00",
    "fieldname": "lwf_employee_contribution",
    "fieldtype": "Currency",
-   "label": "LWF Employee Contribution (\u20b9)"
+   "label": "LWF Employee Contribution (\u20b9)",
+   "depends_on": "eval:doc.enable_lwf == 1"
   },
   {
    "default": "40.00",
    "fieldname": "lwf_employer_contribution",
    "fieldtype": "Currency",
-   "label": "LWF Employer Contribution (\u20b9)"
+   "label": "LWF Employer Contribution (\u20b9)",
+   "depends_on": "eval:doc.enable_lwf == 1"
   },
   {
    "default": "20.00",
    "fieldname": "lwf_govt_contribution",
    "fieldtype": "Currency",
-   "label": "LWF Government Contribution (\u20b9)"
+   "label": "LWF Government Contribution (\u20b9)",
+   "depends_on": "eval:doc.enable_lwf == 1"
   },
   {
    "default": "25000.00",
    "fieldname": "lwf_salary_ceiling",
    "fieldtype": "Currency",
-   "label": "LWF Salary Ceiling (\u20b9)"
+   "label": "LWF Salary Ceiling (\u20b9)",
+   "depends_on": "eval:doc.enable_lwf == 1"
   },
   {
    "default": "Annual (Once per Year)",
    "fieldname": "lwf_deduction_frequency",
    "fieldtype": "Select",
    "label": "LWF Deduction Frequency",
-   "options": "Annual (Once per Year)\nMonthly\nHalf-Yearly"
+   "options": "Annual (Once per Year)\nMonthly\nHalf-Yearly",
+   "depends_on": "eval:doc.enable_lwf == 1"
   },
   {
    "default": "[\"staff_ctc\", \"staff_non_ctc\", \"workers\", \"north_indian\", \"drivers\"]",
    "fieldname": "lwf_applicable_categories",
    "fieldtype": "Small Text",
-   "label": "LWF Applicable Categories"
+   "label": "LWF Applicable Categories",
+   "depends_on": "eval:doc.enable_lwf == 1"
   },
   {
    "default": "[\"Basic Pay\", \"DA\", \"Other Allowance\"]",
    "fieldname": "lwf_wage_basis",
    "fieldtype": "Small Text",
-   "label": "LWF Wage Basis Components"
+   "label": "LWF Wage Basis Components",
+   "depends_on": "eval:doc.enable_lwf == 1"
   },
   {
-   "default": "1",
+   "fieldname": "tds_settings_section",
+   "fieldtype": "Section Break",
+   "label": "TDS Settings",
+   "collapsible": 1
+  },
+  {
+   "default": "0",
    "fieldname": "enable_tds",
    "fieldtype": "Check",
    "label": "Enable Salary TDS Deductions"
@@ -692,114 +509,111 @@
   {
    "fieldname": "tds_tan",
    "fieldtype": "Data",
-   "label": "TAN Number"
+   "label": "TAN Number",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
    "fieldname": "tds_pan",
    "fieldtype": "Data",
-   "label": "Company PAN"
+   "label": "Company PAN",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
    "default": "New Tax Regime u/s 115BAC",
    "fieldname": "tds_default_regime",
    "fieldtype": "Select",
    "label": "Default Tax Regime",
-   "options": "New Tax Regime u/s 115BAC\nOld Tax Regime"
+   "options": "New Tax Regime u/s 115BAC\nOld Tax Regime",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
    "default": "2026-2027",
    "fieldname": "tds_active_financial_year",
    "fieldtype": "Select",
    "label": "Active Financial Year",
-   "options": "2026-2027\n2025-2026\n2024-2025"
+   "options": "2026-2027\n2025-2026\n2024-2025",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
    "default": "TDS",
    "fieldname": "tds_deduction_component",
    "fieldtype": "Data",
-   "label": "TDS Deduction Component"
+   "label": "TDS Deduction Component",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
    "default": "75000",
    "fieldname": "tds_standard_deduction_new",
    "fieldtype": "Currency",
-   "label": "Standard Deduction (New Regime)"
+   "label": "Standard Deduction (New Regime)",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
    "default": "50000",
    "fieldname": "tds_standard_deduction_old",
    "fieldtype": "Currency",
-   "label": "Standard Deduction (Old Regime)"
+   "label": "Standard Deduction (Old Regime)",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
    "default": "1200000",
    "fieldname": "tds_rebate_limit_87a_new",
    "fieldtype": "Currency",
-   "label": "Section 87A Rebate Threshold (New Regime)"
+   "label": "Section 87A Rebate Threshold (New Regime)",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
    "default": "500000",
    "fieldname": "tds_rebate_limit_87a_old",
    "fieldtype": "Currency",
-   "label": "Section 87A Rebate Threshold (Old Regime)"
+   "label": "Section 87A Rebate Threshold (Old Regime)",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
    "default": "1",
    "fieldname": "tds_enable_marginal_relief",
    "fieldtype": "Check",
-   "label": "Enable Section 87A Marginal Relief (New Regime)"
+   "label": "Enable Section 87A Marginal Relief (New Regime)",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
    "default": "4.0",
    "fieldname": "tds_cess_rate",
    "fieldtype": "Float",
-   "label": "Health & Education Cess (%)"
+   "label": "Health & Education Cess (%)",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
    "default": "[{\"from_amount\": 0, \"to_amount\": 400000, \"rate_percent\": 0}, {\"from_amount\": 400001, \"to_amount\": 800000, \"rate_percent\": 5}, {\"from_amount\": 800001, \"to_amount\": 1200000, \"rate_percent\": 10}, {\"from_amount\": 1200001, \"to_amount\": 1600000, \"rate_percent\": 15}, {\"from_amount\": 1600001, \"to_amount\": 2000000, \"rate_percent\": 20}, {\"from_amount\": 2000001, \"to_amount\": 2400000, \"rate_percent\": 25}, {\"from_amount\": 2400001, \"to_amount\": null, \"rate_percent\": 30}]",
    "fieldname": "tds_new_regime_slabs",
    "fieldtype": "Long Text",
-   "label": "New Regime Tax Slabs"
+   "label": "New Regime Tax Slabs",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
    "default": "[{\"from_amount\": 0, \"to_amount\": 250000, \"rate_percent\": 0}, {\"from_amount\": 250001, \"to_amount\": 500000, \"rate_percent\": 5}, {\"from_amount\": 500001, \"to_amount\": 1000000, \"rate_percent\": 20}, {\"from_amount\": 1000001, \"to_amount\": null, \"rate_percent\": 30}]",
    "fieldname": "tds_old_regime_slabs",
    "fieldtype": "Long Text",
-   "label": "Old Regime Tax Slabs"
+   "label": "Old Regime Tax Slabs",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
    "fieldname": "tds_lock_declarations_date",
    "fieldtype": "Date",
-   "label": "Lock Declarations Cutoff Date"
+   "label": "Lock Declarations Cutoff Date",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
    "fieldname": "tds_applicable_categories",
    "fieldtype": "Small Text",
-   "label": "TDS Applicable Categories / Types"
+   "label": "TDS Applicable Categories / Types",
+   "depends_on": "eval:doc.enable_tds == 1"
   },
   {
-   "fieldname": "enable_employee_tea_deduction",
-   "fieldtype": "Check",
-   "label": "Enable Employee Tea Deduction",
-   "default": "0"
-  },
-  {
-   "fieldname": "employee_tea_deduction_per_day",
-   "fieldtype": "Currency",
-   "label": "Employee Tea Deduction (\u20b9/Day)",
-   "default": "0"
-  },
-  {
-   "fieldname": "enable_employee_canteen_deduction",
-   "fieldtype": "Check",
-   "label": "Enable Employee Canteen Deduction",
-   "default": "0"
-  },
-  {
-   "fieldname": "employee_canteen_deduction_per_meal",
-   "fieldtype": "Currency",
-   "label": "Employee Canteen Deduction (\u20b9/Meal)",
-   "default": "0"
+   "fieldname": "custom_rules_section",
+   "fieldtype": "Section Break",
+   "label": "Custom Salary Component Rules",
+   "collapsible": 1
   },
   {
    "fieldname": "custom_salary_component_rules",
@@ -808,169 +622,139 @@
   },
   {
    "fieldname": "staff_ctc_settings_section",
+   "fieldtype": "Tab Break",
+   "label": "Staff - CTC Settings"
+  },
+  {
+   "fieldname": "staff_ctc_pt_section",
    "fieldtype": "Section Break",
-   "label": "Staff - CTC Settings",
+   "label": "Professional Tax (PT)",
    "collapsible": 1
   },
   {
    "fieldname": "staff_ctc_enable_pt",
    "fieldtype": "Check",
    "label": "Staff CTC Enable PT",
-   "default": "1"
+   "default": "0"
   },
   {
    "fieldname": "staff_ctc_pt_deduction_frequency",
    "fieldtype": "Select",
    "label": "Staff CTC PT Frequency",
    "default": "Half-Yearly Deduction",
-   "options": "Half-Yearly Deduction\nEvery Month Deduction"
+   "options": "Half-Yearly Deduction\nEvery Month Deduction",
+   "depends_on": "eval:doc.staff_ctc_enable_pt == 1"
   },
   {
    "fieldname": "staff_ctc_pt_half_yearly_months",
    "fieldtype": "Select",
    "label": "Staff CTC PT Half-Yearly Cycle Months",
    "default": "April, September",
-   "options": "April, September\nMarch, September\nApril, October"
+   "options": "April, September\nMarch, September\nApril, October",
+   "depends_on": "eval:doc.staff_ctc_enable_pt == 1 && doc.staff_ctc_pt_deduction_frequency == 'Half-Yearly Deduction'"
   },
   {
    "fieldname": "staff_ctc_pt_slabs",
    "fieldtype": "Long Text",
    "label": "Staff CTC PT Slabs",
-   "default": ""
+   "default": "",
+   "depends_on": "eval:doc.staff_ctc_enable_pt == 1"
+  },
+  {
+   "default": "Prof.Tax",
+   "fieldname": "staff_ctc_pt_deduction_component",
+   "fieldtype": "Data",
+   "label": "Staff Ctc PT Deduction Component",
+   "depends_on": "eval:doc.staff_ctc_enable_pt == 1"
+  },
+  {
+   "fieldname": "staff_ctc_emp_statutory_section",
+   "fieldtype": "Section Break",
+   "label": "Employee Statutory & Deductions",
+   "collapsible": 1
   },
   {
    "fieldname": "staff_ctc_enable_auto_pf",
    "fieldtype": "Check",
    "label": "Staff CTC Enable Auto PF",
-   "default": "1"
+   "default": "0"
   },
   {
    "fieldname": "staff_ctc_apply_pf_ceiling",
    "fieldtype": "Check",
    "label": "Staff CTC Apply PF Wage Ceiling",
-   "default": "0"
+   "default": "0",
+   "depends_on": "eval:doc.staff_ctc_enable_auto_pf == 1"
   },
   {
    "fieldname": "staff_ctc_employee_pf_rate",
    "fieldtype": "Float",
    "label": "Staff CTC Employee PF Rate (%)",
-   "default": "12"
+   "default": "12",
+   "depends_on": "eval:doc.staff_ctc_enable_auto_pf == 1"
   },
   {
    "fieldname": "staff_ctc_pf_wage_ceiling",
    "fieldtype": "Currency",
    "label": "Staff CTC PF Statutory Wage Ceiling (\u20b9)",
-   "default": "0"
+   "default": "0",
+   "depends_on": "eval:doc.staff_ctc_enable_auto_pf == 1 && doc.staff_ctc_apply_pf_ceiling == 1"
   },
   {
    "fieldname": "staff_ctc_employee_pf_max_amount",
    "fieldtype": "Currency",
    "label": "Staff CTC Max Employee PF Deduction (\u20b9)",
-   "default": "0"
+   "default": "0",
+   "depends_on": "eval:doc.staff_ctc_enable_auto_pf == 1 && doc.staff_ctc_apply_pf_ceiling == 1"
   },
   {
    "fieldname": "staff_ctc_pf_wage_basis",
    "fieldtype": "Small Text",
    "label": "Staff CTC PF Wage Basis Components",
-   "default": "[\"Basic Pay\", \"DA\"]"
+   "default": "[\"Basic Pay\", \"DA\"]",
+   "depends_on": "eval:doc.staff_ctc_enable_auto_pf == 1"
+  },
+  {
+   "default": "PF",
+   "fieldname": "staff_ctc_pf_deduction_component",
+   "fieldtype": "Data",
+   "label": "Staff Ctc PF Deduction Component",
+   "depends_on": "eval:doc.staff_ctc_enable_auto_pf == 1"
   },
   {
    "fieldname": "staff_ctc_enable_auto_esi",
    "fieldtype": "Check",
    "label": "Staff CTC Enable Auto ESI",
-   "default": "1"
+   "default": "0"
   },
   {
    "fieldname": "staff_ctc_employee_esi_rate",
    "fieldtype": "Float",
    "label": "Staff CTC Employee ESI Rate (%)",
-   "default": "0.75"
+   "default": "0.75",
+   "depends_on": "eval:doc.staff_ctc_enable_auto_esi == 1"
   },
   {
    "fieldname": "staff_ctc_esi_wage_ceiling",
    "fieldtype": "Currency",
    "label": "Staff CTC ESI Statutory Wage Ceiling (\u20b9)",
-   "default": "21000"
+   "default": "21000",
+   "depends_on": "eval:doc.staff_ctc_enable_auto_esi == 1"
   },
   {
    "fieldname": "staff_ctc_esi_rounding_method",
    "fieldtype": "Select",
    "label": "Staff CTC ESI Rounding Method",
    "default": "Round Up to Next Rupee (ROUNDUP / CEIL)",
-   "options": "Round Up to Next Rupee (ROUNDUP / CEIL)\nStandard Nearest Rupee (ROUND)"
+   "options": "Round Up to Next Rupee (ROUNDUP / CEIL)\nStandard Nearest Rupee (ROUND)",
+   "depends_on": "eval:doc.staff_ctc_enable_auto_esi == 1"
   },
   {
-   "fieldname": "staff_ctc_employer_pf_rate",
-   "fieldtype": "Float",
-   "label": "Staff CTC Employer PF Rate (%)",
-   "default": "12"
-  },
-  {
-   "fieldname": "staff_ctc_employer_pf_wage_ceiling",
-   "fieldtype": "Currency",
-   "label": "Staff CTC Employer PF Wage Ceiling (\u20b9)",
-   "default": "15000"
-  },
-  {
-   "fieldname": "staff_ctc_employer_pf_max_amount",
-   "fieldtype": "Currency",
-   "label": "Staff CTC Max Employer PF Contribution (\u20b9)",
-   "default": "1800"
-  },
-  {
-   "fieldname": "staff_ctc_pf_admin_rate",
-   "fieldtype": "Float",
-   "label": "Staff CTC PF Admin Charges Rate (%)",
-   "default": "0.5"
-  },
-  {
-   "fieldname": "staff_ctc_edli_rate",
-   "fieldtype": "Float",
-   "label": "Staff CTC EDLI Charges Rate (%)",
-   "default": "0.5"
-  },
-  {
-   "fieldname": "staff_ctc_pf_admin_edli_basis",
-   "fieldtype": "Select",
-   "label": "Staff CTC PF Admin & EDLI Basis",
-   "options": "Statutory PF Wage (Capped at Ceiling)\nPercentage of Gross Salary\nActual PF Wage (Uncapped)",
-   "default": "Statutory PF Wage (Capped at Ceiling)"
-  },
-  {
-   "fieldname": "staff_ctc_pf_admin_edli_gross_percent",
-   "fieldtype": "Float",
-   "label": "Staff CTC PF Admin & EDLI Gross Basis (%)",
-   "default": "100"
-  },
-  {
-   "fieldname": "staff_ctc_employer_esi_rate",
-   "fieldtype": "Float",
-   "label": "Staff CTC Employer ESI Rate (%)",
-   "default": "3.25"
-  },
-  {
-   "default": "1",
-   "fieldname": "staff_ctc_enable_tea_allowance",
-   "fieldtype": "Check",
-   "label": "Staff CTC Enable Tea Allowance"
-  },
-  {
-   "default": "14",
-   "fieldname": "staff_ctc_tea_allowance_per_day",
-   "fieldtype": "Currency",
-   "label": "Staff CTC Tea Allowance (\u20b9/Day)"
-  },
-  {
-   "default": "1",
-   "fieldname": "staff_ctc_enable_lunch_allowance",
-   "fieldtype": "Check",
-   "label": "Staff CTC Enable Lunch Allowance"
-  },
-  {
-   "default": "50",
-   "fieldname": "staff_ctc_lunch_allowance_per_meal",
-   "fieldtype": "Currency",
-   "label": "Staff CTC Lunch Allowance (\u20b9/Meal)"
+   "default": "ESI",
+   "fieldname": "staff_ctc_esi_deduction_component",
+   "fieldtype": "Data",
+   "label": "Staff Ctc ESI Deduction Component",
+   "depends_on": "eval:doc.staff_ctc_enable_auto_esi == 1"
   },
   {
    "fieldname": "staff_ctc_enable_employee_tea_deduction",
@@ -982,7 +766,15 @@
    "fieldname": "staff_ctc_employee_tea_deduction_per_day",
    "fieldtype": "Currency",
    "label": "Staff CTC Employee Tea Deduction (\u20b9/Day)",
-   "default": "0"
+   "default": "0",
+   "depends_on": "eval:doc.staff_ctc_enable_employee_tea_deduction == 1"
+  },
+  {
+   "default": "Tea Deduction",
+   "fieldname": "staff_ctc_tea_deduction_component",
+   "fieldtype": "Data",
+   "label": "Staff Ctc Tea Deduction Component",
+   "depends_on": "eval:doc.staff_ctc_enable_employee_tea_deduction == 1"
   },
   {
    "fieldname": "staff_ctc_enable_employee_canteen_deduction",
@@ -994,227 +786,248 @@
    "fieldname": "staff_ctc_employee_canteen_deduction_per_meal",
    "fieldtype": "Currency",
    "label": "Staff CTC Employee Canteen Deduction (\u20b9/Meal)",
-   "default": "0"
-  },
-  {
-   "default": "Prof.Tax",
-   "fieldname": "staff_ctc_pt_deduction_component",
-   "fieldtype": "Data",
-   "label": "Staff Ctc PT Deduction Component"
-  },
-  {
-   "default": "PF",
-   "fieldname": "staff_ctc_pf_deduction_component",
-   "fieldtype": "Data",
-   "label": "Staff Ctc PF Deduction Component"
-  },
-  {
-   "default": "ESI",
-   "fieldname": "staff_ctc_esi_deduction_component",
-   "fieldtype": "Data",
-   "label": "Staff Ctc ESI Deduction Component"
-  },
-  {
-   "default": "Tea Deduction",
-   "fieldname": "staff_ctc_tea_deduction_component",
-   "fieldtype": "Data",
-   "label": "Staff Ctc Tea Deduction Component"
+   "default": "0",
+   "depends_on": "eval:doc.staff_ctc_enable_employee_canteen_deduction == 1"
   },
   {
    "default": "Canteen Deduction",
    "fieldname": "staff_ctc_canteen_deduction_component",
    "fieldtype": "Data",
-   "label": "Staff Ctc Canteen Deduction Component"
+   "label": "Staff Ctc Canteen Deduction Component",
+   "depends_on": "eval:doc.staff_ctc_enable_employee_canteen_deduction == 1"
+  },
+  {
+   "fieldname": "staff_ctc_empr_statutory_section",
+   "fieldtype": "Section Break",
+   "label": "Employer Statutory & CTC",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "staff_ctc_enable_employer_statutory",
+   "fieldtype": "Check",
+   "label": "Staff CTC Enable Employer Statutory & CTC",
+   "default": "0"
+  },
+  {
+   "fieldname": "staff_ctc_employer_pf_rate",
+   "fieldtype": "Float",
+   "label": "Staff CTC Employer PF Rate (%)",
+   "default": "12",
+   "depends_on": "eval:doc.staff_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "staff_ctc_employer_pf_wage_ceiling",
+   "fieldtype": "Currency",
+   "label": "Staff CTC Employer PF Wage Ceiling (\u20b9)",
+   "default": "15000",
+   "depends_on": "eval:doc.staff_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "staff_ctc_employer_pf_max_amount",
+   "fieldtype": "Currency",
+   "label": "Staff CTC Max Employer PF Contribution (\u20b9)",
+   "default": "1800",
+   "depends_on": "eval:doc.staff_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "staff_ctc_pf_admin_rate",
+   "fieldtype": "Float",
+   "label": "Staff CTC PF Admin Charges Rate (%)",
+   "default": "0.5",
+   "depends_on": "eval:doc.staff_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "staff_ctc_edli_rate",
+   "fieldtype": "Float",
+   "label": "Staff CTC EDLI Charges Rate (%)",
+   "default": "0.5",
+   "depends_on": "eval:doc.staff_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "staff_ctc_pf_admin_edli_basis",
+   "fieldtype": "Select",
+   "label": "Staff CTC PF Admin & EDLI Basis",
+   "options": "Statutory PF Wage (Capped at Ceiling)\nPercentage of Gross Salary\nActual PF Wage (Uncapped)",
+   "default": "Statutory PF Wage (Capped at Ceiling)",
+   "depends_on": "eval:doc.staff_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "staff_ctc_pf_admin_edli_gross_percent",
+   "fieldtype": "Float",
+   "label": "Staff CTC PF Admin & EDLI Gross Basis (%)",
+   "default": "100",
+   "depends_on": "eval:doc.staff_ctc_enable_employer_statutory == 1 && doc.staff_ctc_pf_admin_edli_basis == 'Percentage of Gross Salary'"
+  },
+  {
+   "fieldname": "staff_ctc_employer_esi_rate",
+   "fieldtype": "Float",
+   "label": "Staff CTC Employer ESI Rate (%)",
+   "default": "3.25",
+   "depends_on": "eval:doc.staff_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "default": "0",
+   "fieldname": "staff_ctc_enable_tea_allowance",
+   "fieldtype": "Check",
+   "label": "Staff CTC Enable Tea Allowance",
+   "depends_on": "eval:doc.staff_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "default": "14",
+   "fieldname": "staff_ctc_tea_allowance_per_day",
+   "fieldtype": "Currency",
+   "label": "Staff CTC Tea Allowance (\u20b9/Day)",
+   "depends_on": "eval:doc.staff_ctc_enable_employer_statutory == 1 && doc.staff_ctc_enable_tea_allowance == 1"
+  },
+  {
+   "default": "0",
+   "fieldname": "staff_ctc_enable_lunch_allowance",
+   "fieldtype": "Check",
+   "label": "Staff CTC Enable Lunch Allowance",
+   "depends_on": "eval:doc.staff_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "default": "50",
+   "fieldname": "staff_ctc_lunch_allowance_per_meal",
+   "fieldtype": "Currency",
+   "label": "Staff CTC Lunch Allowance (\u20b9/Meal)",
+   "depends_on": "eval:doc.staff_ctc_enable_employer_statutory == 1 && doc.staff_ctc_enable_lunch_allowance == 1"
   },
   {
    "fieldname": "staff_non_ctc_settings_section",
+   "fieldtype": "Tab Break",
+   "label": "Staff - Non CTC Settings"
+  },
+  {
+   "fieldname": "staff_non_ctc_pt_section",
    "fieldtype": "Section Break",
-   "label": "Staff - Non CTC Settings",
+   "label": "Professional Tax (PT)",
    "collapsible": 1
   },
   {
    "fieldname": "staff_non_ctc_enable_pt",
    "fieldtype": "Check",
    "label": "Staff Non CTC Enable PT",
-   "default": "1"
+   "default": "0"
   },
   {
    "fieldname": "staff_non_ctc_pt_deduction_frequency",
    "fieldtype": "Select",
    "label": "Staff Non CTC PT Frequency",
    "default": "Half-Yearly Deduction",
-   "options": "Half-Yearly Deduction\nEvery Month Deduction"
+   "options": "Half-Yearly Deduction\nEvery Month Deduction",
+   "depends_on": "eval:doc.staff_non_ctc_enable_pt == 1"
   },
   {
    "fieldname": "staff_non_ctc_pt_half_yearly_months",
    "fieldtype": "Select",
    "label": "Staff Non CTC PT Half-Yearly Cycle Months",
    "default": "April, September",
-   "options": "April, September\nMarch, September\nApril, October"
+   "options": "April, September\nMarch, September\nApril, October",
+   "depends_on": "eval:doc.staff_non_ctc_enable_pt == 1 && doc.staff_non_ctc_pt_deduction_frequency == 'Half-Yearly Deduction'"
   },
   {
    "fieldname": "staff_non_ctc_pt_slabs",
    "fieldtype": "Long Text",
    "label": "Staff Non CTC PT Slabs",
-   "default": ""
+   "default": "",
+   "depends_on": "eval:doc.staff_non_ctc_enable_pt == 1"
+  },
+  {
+   "default": "Prof.Tax",
+   "fieldname": "staff_non_ctc_pt_deduction_component",
+   "fieldtype": "Data",
+   "label": "Staff Non Ctc PT Deduction Component",
+   "depends_on": "eval:doc.staff_non_ctc_enable_pt == 1"
+  },
+  {
+   "fieldname": "staff_non_ctc_emp_statutory_section",
+   "fieldtype": "Section Break",
+   "label": "Employee Statutory & Deductions",
+   "collapsible": 1
   },
   {
    "fieldname": "staff_non_ctc_enable_auto_pf",
    "fieldtype": "Check",
    "label": "Staff Non CTC Enable Auto PF",
-   "default": "1"
+   "default": "0"
   },
   {
    "fieldname": "staff_non_ctc_apply_pf_ceiling",
    "fieldtype": "Check",
    "label": "Staff Non CTC Apply PF Wage Ceiling",
-   "default": "1"
+   "default": "1",
+   "depends_on": "eval:doc.staff_non_ctc_enable_auto_pf == 1"
   },
   {
    "fieldname": "staff_non_ctc_employee_pf_rate",
    "fieldtype": "Float",
    "label": "Staff Non CTC Employee PF Rate (%)",
-   "default": "12"
+   "default": "12",
+   "depends_on": "eval:doc.staff_non_ctc_enable_auto_pf == 1"
   },
   {
    "fieldname": "staff_non_ctc_pf_wage_ceiling",
    "fieldtype": "Currency",
    "label": "Staff Non CTC PF Statutory Wage Ceiling (\u20b9)",
-   "default": "15000"
+   "default": "15000",
+   "depends_on": "eval:doc.staff_non_ctc_enable_auto_pf == 1 && doc.staff_non_ctc_apply_pf_ceiling == 1"
   },
   {
    "fieldname": "staff_non_ctc_employee_pf_max_amount",
    "fieldtype": "Currency",
    "label": "Staff Non CTC Max Employee PF Deduction (\u20b9)",
-   "default": "1800"
+   "default": "1800",
+   "depends_on": "eval:doc.staff_non_ctc_enable_auto_pf == 1 && doc.staff_non_ctc_apply_pf_ceiling == 1"
   },
   {
    "fieldname": "staff_non_ctc_pf_wage_basis",
    "fieldtype": "Small Text",
    "label": "Staff Non CTC PF Wage Basis Components",
-   "default": "[\"Basic Pay\", \"DA\", \"Other Allowance\"]"
+   "default": "[\"Basic Pay\", \"DA\", \"Other Allowance\"]",
+   "depends_on": "eval:doc.staff_non_ctc_enable_auto_pf == 1"
+  },
+  {
+   "default": "PF",
+   "fieldname": "staff_non_ctc_pf_deduction_component",
+   "fieldtype": "Data",
+   "label": "Staff Non Ctc PF Deduction Component",
+   "depends_on": "eval:doc.staff_non_ctc_enable_auto_pf == 1"
   },
   {
    "fieldname": "staff_non_ctc_enable_auto_esi",
    "fieldtype": "Check",
    "label": "Staff Non CTC Enable Auto ESI",
-   "default": "1"
+   "default": "0"
   },
   {
    "fieldname": "staff_non_ctc_employee_esi_rate",
    "fieldtype": "Float",
    "label": "Staff Non CTC Employee ESI Rate (%)",
-   "default": "0.75"
+   "default": "0.75",
+   "depends_on": "eval:doc.staff_non_ctc_enable_auto_esi == 1"
   },
   {
    "fieldname": "staff_non_ctc_esi_wage_ceiling",
    "fieldtype": "Currency",
    "label": "Staff Non CTC ESI Statutory Wage Ceiling (\u20b9)",
-   "default": "21000"
+   "default": "21000",
+   "depends_on": "eval:doc.staff_non_ctc_enable_auto_esi == 1"
   },
   {
    "fieldname": "staff_non_ctc_esi_rounding_method",
    "fieldtype": "Select",
    "label": "Staff Non CTC ESI Rounding Method",
    "default": "Round Up to Next Rupee (ROUNDUP / CEIL)",
-   "options": "Round Up to Next Rupee (ROUNDUP / CEIL)\nStandard Nearest Rupee (ROUND)"
+   "options": "Round Up to Next Rupee (ROUNDUP / CEIL)\nStandard Nearest Rupee (ROUND)",
+   "depends_on": "eval:doc.staff_non_ctc_enable_auto_esi == 1"
   },
   {
-   "fieldname": "staff_non_ctc_employer_pf_rate",
-   "fieldtype": "Float",
-   "label": "Staff Non CTC Employer PF Rate (%)",
-   "default": "12"
-  },
-  {
-   "fieldname": "staff_non_ctc_employer_pf_wage_ceiling",
-   "fieldtype": "Currency",
-   "label": "Staff Non CTC Employer PF Wage Ceiling (\u20b9)",
-   "default": "15000"
-  },
-  {
-   "fieldname": "staff_non_ctc_employer_pf_max_amount",
-   "fieldtype": "Currency",
-   "label": "Staff Non CTC Max Employer PF Contribution (\u20b9)",
-   "default": "1800"
-  },
-  {
-   "fieldname": "staff_non_ctc_pf_admin_rate",
-   "fieldtype": "Float",
-   "label": "Staff Non CTC PF Admin Charges Rate (%)",
-   "default": "0.5"
-  },
-  {
-   "fieldname": "staff_non_ctc_edli_rate",
-   "fieldtype": "Float",
-   "label": "Staff Non CTC EDLI Charges Rate (%)",
-   "default": "0.5"
-  },
-  {
-   "fieldname": "staff_non_ctc_pf_admin_edli_basis",
-   "fieldtype": "Select",
-   "label": "Staff Non CTC PF Admin & EDLI Basis",
-   "options": "Statutory PF Wage (Capped at Ceiling)\nPercentage of Gross Salary\nActual PF Wage (Uncapped)",
-   "default": "Percentage of Gross Salary"
-  },
-  {
-   "fieldname": "staff_non_ctc_pf_admin_edli_gross_percent",
-   "fieldtype": "Float",
-   "label": "Staff Non CTC PF Admin & EDLI Gross Basis (%)",
-   "default": "90"
-  },
-  {
-   "fieldname": "staff_non_ctc_employer_esi_rate",
-   "fieldtype": "Float",
-   "label": "Staff Non CTC Employer ESI Rate (%)",
-   "default": "3.25"
-  },
-  {
-   "fieldname": "staff_non_ctc_enable_bonus_provision",
-   "fieldtype": "Check",
-   "label": "Staff Non CTC Enable Bonus Provision",
-   "default": "1"
-  },
-  {
-   "fieldname": "staff_non_ctc_bonus_provision_rate",
-   "fieldtype": "Float",
-   "label": "Staff Non CTC Bonus Provision Rate (%)",
-   "default": "8.33"
-  },
-  {
-   "fieldname": "staff_non_ctc_enable_el_provision",
-   "fieldtype": "Check",
-   "label": "Staff Non CTC Enable EL Provision",
-   "default": "1"
-  },
-  {
-   "fieldname": "staff_non_ctc_el_provision_days_per_year",
-   "fieldtype": "Float",
-   "label": "Staff Non CTC EL Provision Days / Year",
-   "default": "15.6"
-  },
-  {
-   "default": "1",
-   "fieldname": "staff_non_ctc_enable_tea_allowance",
-   "fieldtype": "Check",
-   "label": "Staff Non-CTC Enable Tea Allowance"
-  },
-  {
-   "default": "14",
-   "fieldname": "staff_non_ctc_tea_allowance_per_day",
-   "fieldtype": "Currency",
-   "label": "Staff Non-CTC Tea Allowance (\u20b9/Day)"
-  },
-  {
-   "default": "1",
-   "fieldname": "staff_non_ctc_enable_lunch_allowance",
-   "fieldtype": "Check",
-   "label": "Staff Non-CTC Enable Lunch Allowance"
-  },
-  {
-   "default": "50",
-   "fieldname": "staff_non_ctc_lunch_allowance_per_meal",
-   "fieldtype": "Currency",
-   "label": "Staff Non-CTC Lunch Allowance (\u20b9/Meal)"
+   "default": "ESI",
+   "fieldname": "staff_non_ctc_esi_deduction_component",
+   "fieldtype": "Data",
+   "label": "Staff Non Ctc ESI Deduction Component",
+   "depends_on": "eval:doc.staff_non_ctc_enable_auto_esi == 1"
   },
   {
    "fieldname": "staff_non_ctc_enable_employee_tea_deduction",
@@ -1226,7 +1039,15 @@
    "fieldname": "staff_non_ctc_employee_tea_deduction_per_day",
    "fieldtype": "Currency",
    "label": "Staff Non-CTC Employee Tea Deduction (\u20b9/Day)",
-   "default": "0"
+   "default": "0",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employee_tea_deduction == 1"
+  },
+  {
+   "default": "Tea Deduction",
+   "fieldname": "staff_non_ctc_tea_deduction_component",
+   "fieldtype": "Data",
+   "label": "Staff Non Ctc Tea Deduction Component",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employee_tea_deduction == 1"
   },
   {
    "fieldname": "staff_non_ctc_enable_employee_canteen_deduction",
@@ -1238,224 +1059,273 @@
    "fieldname": "staff_non_ctc_employee_canteen_deduction_per_meal",
    "fieldtype": "Currency",
    "label": "Staff Non-CTC Employee Canteen Deduction (\u20b9/Meal)",
-   "default": "0"
-  },
-  {
-   "default": "Prof.Tax",
-   "fieldname": "staff_non_ctc_pt_deduction_component",
-   "fieldtype": "Data",
-   "label": "Staff Non Ctc PT Deduction Component"
-  },
-  {
-   "default": "PF",
-   "fieldname": "staff_non_ctc_pf_deduction_component",
-   "fieldtype": "Data",
-   "label": "Staff Non Ctc PF Deduction Component"
-  },
-  {
-   "default": "ESI",
-   "fieldname": "staff_non_ctc_esi_deduction_component",
-   "fieldtype": "Data",
-   "label": "Staff Non Ctc ESI Deduction Component"
-  },
-  {
-   "default": "Tea Deduction",
-   "fieldname": "staff_non_ctc_tea_deduction_component",
-   "fieldtype": "Data",
-   "label": "Staff Non Ctc Tea Deduction Component"
+   "default": "0",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employee_canteen_deduction == 1"
   },
   {
    "default": "Canteen Deduction",
    "fieldname": "staff_non_ctc_canteen_deduction_component",
    "fieldtype": "Data",
-   "label": "Staff Non Ctc Canteen Deduction Component"
+   "label": "Staff Non Ctc Canteen Deduction Component",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employee_canteen_deduction == 1"
   },
   {
-   "fieldname": "workers_settings_section",
+   "fieldname": "staff_non_ctc_empr_statutory_section",
    "fieldtype": "Section Break",
-   "label": "Workers Settings",
+   "label": "Employer Statutory & CTC",
    "collapsible": 1
   },
   {
-   "default": "2",
-   "fieldname": "workers_ot_rate_multiplier",
+   "fieldname": "staff_non_ctc_enable_employer_statutory",
+   "fieldtype": "Check",
+   "label": "Staff Non CTC Enable Employer Statutory & CTC",
+   "default": "0"
+  },
+  {
+   "fieldname": "staff_non_ctc_employer_pf_rate",
    "fieldtype": "Float",
-   "label": "Workers OT Rate Multiplier"
+   "label": "Staff Non CTC Employer PF Rate (%)",
+   "default": "12",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1"
   },
   {
-   "default": "1500",
-   "fieldname": "workers_attendance_bonus",
+   "fieldname": "staff_non_ctc_employer_pf_wage_ceiling",
    "fieldtype": "Currency",
-   "label": "Workers Attendance Bonus (Full Present)"
+   "label": "Staff Non CTC Employer PF Wage Ceiling (\u20b9)",
+   "default": "15000",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1"
   },
   {
-   "default": "5",
-   "fieldname": "workers_tea_allowance_per_day",
+   "fieldname": "staff_non_ctc_employer_pf_max_amount",
    "fieldtype": "Currency",
-   "label": "Workers Tea Allowance (\u20b9/Day Worked)",
-   "depends_on": "eval:doc.enable_workers_tea_allowance == 1"
+   "label": "Staff Non CTC Max Employer PF Contribution (\u20b9)",
+   "default": "1800",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "staff_non_ctc_pf_admin_rate",
+   "fieldtype": "Float",
+   "label": "Staff Non CTC PF Admin Charges Rate (%)",
+   "default": "0.5",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "staff_non_ctc_edli_rate",
+   "fieldtype": "Float",
+   "label": "Staff Non CTC EDLI Charges Rate (%)",
+   "default": "0.5",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "staff_non_ctc_pf_admin_edli_basis",
+   "fieldtype": "Select",
+   "label": "Staff Non CTC PF Admin & EDLI Basis",
+   "options": "Statutory PF Wage (Capped at Ceiling)\nPercentage of Gross Salary\nActual PF Wage (Uncapped)",
+   "default": "Percentage of Gross Salary",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "staff_non_ctc_pf_admin_edli_gross_percent",
+   "fieldtype": "Float",
+   "label": "Staff Non CTC PF Admin & EDLI Gross Basis (%)",
+   "default": "90",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1 && doc.staff_non_ctc_pf_admin_edli_basis == 'Percentage of Gross Salary'"
+  },
+  {
+   "fieldname": "staff_non_ctc_employer_esi_rate",
+   "fieldtype": "Float",
+   "label": "Staff Non CTC Employer ESI Rate (%)",
+   "default": "3.25",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "staff_non_ctc_enable_bonus_provision",
+   "fieldtype": "Check",
+   "label": "Staff Non CTC Enable Bonus Provision",
+   "default": "0",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "staff_non_ctc_bonus_provision_rate",
+   "fieldtype": "Float",
+   "label": "Staff Non CTC Bonus Provision Rate (%)",
+   "default": "8.33",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1 && doc.staff_non_ctc_enable_bonus_provision == 1"
+  },
+  {
+   "fieldname": "staff_non_ctc_enable_el_provision",
+   "fieldtype": "Check",
+   "label": "Staff Non CTC Enable EL Provision",
+   "default": "0",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "staff_non_ctc_el_provision_days_per_year",
+   "fieldtype": "Float",
+   "label": "Staff Non CTC EL Provision Days / Year",
+   "default": "15.6",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1 && doc.staff_non_ctc_enable_el_provision == 1"
+  },
+  {
+   "default": "0",
+   "fieldname": "staff_non_ctc_enable_tea_allowance",
+   "fieldtype": "Check",
+   "label": "Staff Non-CTC Enable Tea Allowance",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "default": "14",
+   "fieldname": "staff_non_ctc_tea_allowance_per_day",
+   "fieldtype": "Currency",
+   "label": "Staff Non-CTC Tea Allowance (\u20b9/Day)",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1 && doc.staff_non_ctc_enable_tea_allowance == 1"
+  },
+  {
+   "default": "0",
+   "fieldname": "staff_non_ctc_enable_lunch_allowance",
+   "fieldtype": "Check",
+   "label": "Staff Non-CTC Enable Lunch Allowance",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1"
+  },
+  {
+   "default": "50",
+   "fieldname": "staff_non_ctc_lunch_allowance_per_meal",
+   "fieldtype": "Currency",
+   "label": "Staff Non-CTC Lunch Allowance (\u20b9/Meal)",
+   "depends_on": "eval:doc.staff_non_ctc_enable_employer_statutory == 1 && doc.staff_non_ctc_enable_lunch_allowance == 1"
+  },
+  {
+   "fieldname": "workers_settings_section",
+   "fieldtype": "Tab Break",
+   "label": "Workers Settings"
+  },
+  {
+   "fieldname": "workers_pt_section",
+   "fieldtype": "Section Break",
+   "label": "Professional Tax (PT)",
+   "collapsible": 1
   },
   {
    "fieldname": "workers_enable_pt",
    "fieldtype": "Check",
    "label": "Enable Workers PT",
-   "default": "1"
+   "default": "0"
   },
   {
    "fieldname": "workers_pt_deduction_frequency",
    "fieldtype": "Select",
    "label": "Workers PT Frequency",
    "options": "Half-Yearly Deduction\nEvery Month Deduction",
-   "default": "Half-Yearly Deduction"
+   "default": "Half-Yearly Deduction",
+   "depends_on": "eval:doc.workers_enable_pt == 1"
   },
   {
    "fieldname": "workers_pt_half_yearly_months",
    "fieldtype": "Data",
    "label": "Workers PT Deduction Months",
-   "default": "[\"09\", \"02\"]"
+   "default": "[\"09\", \"02\"]",
+   "depends_on": "eval:doc.workers_enable_pt == 1 && doc.workers_pt_deduction_frequency == 'Half-Yearly Deduction'"
   },
   {
    "fieldname": "workers_pt_slabs",
    "fieldtype": "Long Text",
-   "label": "Workers PT Slabs"
+   "label": "Workers PT Slabs",
+   "depends_on": "eval:doc.workers_enable_pt == 1"
+  },
+  {
+   "default": "Prof.Tax",
+   "fieldname": "workers_pt_deduction_component",
+   "fieldtype": "Data",
+   "label": "Workers PT Deduction Component",
+   "depends_on": "eval:doc.workers_enable_pt == 1"
+  },
+  {
+   "fieldname": "workers_emp_statutory_section",
+   "fieldtype": "Section Break",
+   "label": "Employee Statutory & Deductions",
+   "collapsible": 1
   },
   {
    "fieldname": "workers_enable_auto_pf",
    "fieldtype": "Check",
    "label": "Enable Workers PF",
-   "default": "1"
+   "default": "0"
+  },
+  {
+   "fieldname": "workers_apply_pf_ceiling",
+   "fieldtype": "Check",
+   "label": "Workers Apply PF Wage Ceiling",
+   "default": "1",
+   "depends_on": "eval:doc.workers_enable_auto_pf == 1"
   },
   {
    "fieldname": "workers_employee_pf_rate",
    "fieldtype": "Float",
    "label": "Workers Employee PF Rate (%)",
-   "default": "12"
+   "default": "12",
+   "depends_on": "eval:doc.workers_enable_auto_pf == 1"
   },
   {
    "fieldname": "workers_pf_wage_ceiling",
    "fieldtype": "Currency",
    "label": "Workers PF Ceiling (\u20b9)",
-   "default": "15000"
+   "default": "15000",
+   "depends_on": "eval:doc.workers_enable_auto_pf == 1 && doc.workers_apply_pf_ceiling == 1"
   },
   {
    "fieldname": "workers_employee_pf_max_amount",
    "fieldtype": "Currency",
    "label": "Workers Max Employee PF (\u20b9)",
-   "default": "1800"
+   "default": "1800",
+   "depends_on": "eval:doc.workers_enable_auto_pf == 1 && doc.workers_apply_pf_ceiling == 1"
   },
   {
    "fieldname": "workers_pf_wage_basis",
    "fieldtype": "Small Text",
-   "label": "Workers PF Wage Basis"
+   "label": "Workers PF Wage Basis",
+   "depends_on": "eval:doc.workers_enable_auto_pf == 1"
+  },
+  {
+   "default": "PF",
+   "fieldname": "workers_pf_deduction_component",
+   "fieldtype": "Data",
+   "label": "Workers PF Deduction Component",
+   "depends_on": "eval:doc.workers_enable_auto_pf == 1"
   },
   {
    "fieldname": "workers_enable_auto_esi",
    "fieldtype": "Check",
    "label": "Enable Workers ESI",
-   "default": "1"
+   "default": "0"
   },
   {
    "fieldname": "workers_employee_esi_rate",
    "fieldtype": "Float",
    "label": "Workers Employee ESI Rate (%)",
-   "default": "0.75"
+   "default": "0.75",
+   "depends_on": "eval:doc.workers_enable_auto_esi == 1"
   },
   {
    "fieldname": "workers_esi_wage_ceiling",
    "fieldtype": "Currency",
    "label": "Workers ESI Ceiling (\u20b9)",
-   "default": "21000"
+   "default": "21000",
+   "depends_on": "eval:doc.workers_enable_auto_esi == 1"
   },
   {
    "fieldname": "workers_esi_rounding_method",
    "fieldtype": "Select",
    "label": "Workers ESI Rounding",
    "options": "Round Up to Next Rupee (ROUNDUP / CEIL)\nStandard Math Round (ROUND)",
-   "default": "Round Up to Next Rupee (ROUNDUP / CEIL)"
+   "default": "Round Up to Next Rupee (ROUNDUP / CEIL)",
+   "depends_on": "eval:doc.workers_enable_auto_esi == 1"
   },
   {
-   "fieldname": "workers_employer_pf_rate",
-   "fieldtype": "Float",
-   "label": "Workers Employer PF Rate (%)",
-   "default": "12"
-  },
-  {
-   "fieldname": "workers_employer_pf_wage_ceiling",
-   "fieldtype": "Currency",
-   "label": "Workers Employer PF Ceiling (\u20b9)",
-   "default": "15000"
-  },
-  {
-   "fieldname": "workers_employer_pf_max_amount",
-   "fieldtype": "Currency",
-   "label": "Workers Max Employer PF (\u20b9)",
-   "default": "1800"
-  },
-  {
-   "fieldname": "workers_pf_admin_rate",
-   "fieldtype": "Float",
-   "label": "Workers PF Admin Rate (%)",
-   "default": "0.5"
-  },
-  {
-   "fieldname": "workers_edli_rate",
-   "fieldtype": "Float",
-   "label": "Workers EDLI Rate (%)",
-   "default": "0.5"
-  },
-  {
-   "fieldname": "workers_employer_esi_rate",
-   "fieldtype": "Float",
-   "label": "Workers Employer ESI Rate (%)",
-   "default": "3.25"
-  },
-  {
-   "fieldname": "workers_enable_bonus_provision",
-   "fieldtype": "Check",
-   "label": "Enable Workers Bonus Provision",
-   "default": "1"
-  },
-  {
-   "fieldname": "workers_bonus_provision_rate",
-   "fieldtype": "Float",
-   "label": "Workers Bonus Provision Rate (%)",
-   "default": "8.33"
-  },
-  {
-   "fieldname": "workers_enable_el_provision",
-   "fieldtype": "Check",
-   "label": "Enable Workers EL Provision",
-   "default": "1"
-  },
-  {
-   "fieldname": "workers_el_provision_days_per_year",
-   "fieldtype": "Float",
-   "label": "Workers EL Provision Days / Year",
-   "default": "15.6"
-  },
-  {
-   "fieldname": "workers_apply_pf_ceiling",
-   "fieldtype": "Check",
-   "label": "Workers Apply PF Wage Ceiling",
-   "default": "1"
-  },
-  {
-   "default": "1",
-   "fieldname": "workers_enable_tea_allowance",
-   "fieldtype": "Check",
-   "label": "Workers Enable Tea Allowance"
-  },
-  {
-   "default": "1",
-   "fieldname": "workers_enable_lunch_allowance",
-   "fieldtype": "Check",
-   "label": "Workers Enable Lunch Allowance"
-  },
-  {
-   "default": "50",
-   "fieldname": "workers_lunch_allowance_per_meal",
-   "fieldtype": "Currency",
-   "label": "Workers Lunch Allowance (\u20b9/Meal)"
+   "default": "ESI",
+   "fieldname": "workers_esi_deduction_component",
+   "fieldtype": "Data",
+   "label": "Workers ESI Deduction Component",
+   "depends_on": "eval:doc.workers_enable_auto_esi == 1"
   },
   {
    "fieldname": "workers_enable_employee_tea_deduction",
@@ -1467,7 +1337,15 @@
    "fieldname": "workers_employee_tea_deduction_per_day",
    "fieldtype": "Currency",
    "label": "Workers Employee Tea Deduction (\u20b9/Day)",
-   "default": "0"
+   "default": "0",
+   "depends_on": "eval:doc.workers_enable_employee_tea_deduction == 1"
+  },
+  {
+   "default": "Tea Deduction",
+   "fieldname": "workers_tea_deduction_component",
+   "fieldtype": "Data",
+   "label": "Workers Tea Deduction Component",
+   "depends_on": "eval:doc.workers_enable_employee_tea_deduction == 1"
   },
   {
    "fieldname": "workers_enable_employee_canteen_deduction",
@@ -1479,215 +1357,280 @@
    "fieldname": "workers_employee_canteen_deduction_per_meal",
    "fieldtype": "Currency",
    "label": "Workers Employee Canteen Deduction (\u20b9/Meal)",
-   "default": "0"
-  },
-  {
-   "default": "Prof.Tax",
-   "fieldname": "workers_pt_deduction_component",
-   "fieldtype": "Data",
-   "label": "Workers PT Deduction Component"
-  },
-  {
-   "default": "PF",
-   "fieldname": "workers_pf_deduction_component",
-   "fieldtype": "Data",
-   "label": "Workers PF Deduction Component"
-  },
-  {
-   "default": "ESI",
-   "fieldname": "workers_esi_deduction_component",
-   "fieldtype": "Data",
-   "label": "Workers ESI Deduction Component"
-  },
-  {
-   "default": "Tea Deduction",
-   "fieldname": "workers_tea_deduction_component",
-   "fieldtype": "Data",
-   "label": "Workers Tea Deduction Component"
+   "default": "0",
+   "depends_on": "eval:doc.workers_enable_employee_canteen_deduction == 1"
   },
   {
    "default": "Canteen Deduction",
    "fieldname": "workers_canteen_deduction_component",
    "fieldtype": "Data",
-   "label": "Workers Canteen Deduction Component"
+   "label": "Workers Canteen Deduction Component",
+   "depends_on": "eval:doc.workers_enable_employee_canteen_deduction == 1"
   },
   {
-   "fieldname": "drivers_settings_section",
+   "fieldname": "workers_ot_bonus_section",
    "fieldtype": "Section Break",
-   "label": "Drivers Settings",
+   "label": "Overtime & Bonus",
    "collapsible": 1
   },
   {
-   "fieldname": "drivers_salary_working_days_basis",
-   "fieldtype": "Select",
-   "label": "Drivers Working Days Basis",
-   "default": "Fixed Working Days (e.g. 26)",
-   "options": "Fixed Working Days (e.g. 26)\nStandard Calendar Month Days"
+   "fieldname": "workers_enable_overtime",
+   "fieldtype": "Check",
+   "label": "Workers Enable Overtime & Bonus",
+   "default": "0"
   },
   {
-   "fieldname": "drivers_fixed_working_days",
+   "default": "2",
+   "fieldname": "workers_ot_rate_multiplier",
    "fieldtype": "Float",
-   "label": "Drivers Fixed Working Days",
-   "default": "26"
+   "label": "Workers OT Rate Multiplier",
+   "depends_on": "eval:doc.workers_enable_overtime == 1"
+  },
+  {
+   "default": "1500",
+   "fieldname": "workers_attendance_bonus",
+   "fieldtype": "Currency",
+   "label": "Workers Attendance Bonus (Full Present)",
+   "depends_on": "eval:doc.workers_enable_overtime == 1"
+  },
+  {
+   "fieldname": "workers_empr_statutory_section",
+   "fieldtype": "Section Break",
+   "label": "Employer Statutory & CTC",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "workers_enable_employer_statutory",
+   "fieldtype": "Check",
+   "label": "Workers Enable Employer Statutory & CTC",
+   "default": "0"
+  },
+  {
+   "fieldname": "workers_employer_pf_rate",
+   "fieldtype": "Float",
+   "label": "Workers Employer PF Rate (%)",
+   "default": "12",
+   "depends_on": "eval:doc.workers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "workers_employer_pf_wage_ceiling",
+   "fieldtype": "Currency",
+   "label": "Workers Employer PF Ceiling (\u20b9)",
+   "default": "15000",
+   "depends_on": "eval:doc.workers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "workers_employer_pf_max_amount",
+   "fieldtype": "Currency",
+   "label": "Workers Max Employer PF (\u20b9)",
+   "default": "1800",
+   "depends_on": "eval:doc.workers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "workers_pf_admin_rate",
+   "fieldtype": "Float",
+   "label": "Workers PF Admin Rate (%)",
+   "default": "0.5",
+   "depends_on": "eval:doc.workers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "workers_edli_rate",
+   "fieldtype": "Float",
+   "label": "Workers EDLI Rate (%)",
+   "default": "0.5",
+   "depends_on": "eval:doc.workers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "workers_employer_esi_rate",
+   "fieldtype": "Float",
+   "label": "Workers Employer ESI Rate (%)",
+   "default": "3.25",
+   "depends_on": "eval:doc.workers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "workers_enable_bonus_provision",
+   "fieldtype": "Check",
+   "label": "Enable Workers Bonus Provision",
+   "default": "0",
+   "depends_on": "eval:doc.workers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "workers_bonus_provision_rate",
+   "fieldtype": "Float",
+   "label": "Workers Bonus Provision Rate (%)",
+   "default": "8.33",
+   "depends_on": "eval:doc.workers_enable_employer_statutory == 1 && doc.workers_enable_bonus_provision == 1"
+  },
+  {
+   "fieldname": "workers_enable_el_provision",
+   "fieldtype": "Check",
+   "label": "Enable Workers EL Provision",
+   "default": "0",
+   "depends_on": "eval:doc.workers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "workers_el_provision_days_per_year",
+   "fieldtype": "Float",
+   "label": "Workers EL Provision Days / Year",
+   "default": "15.6",
+   "depends_on": "eval:doc.workers_enable_employer_statutory == 1 && doc.workers_enable_el_provision == 1"
+  },
+  {
+   "default": "0",
+   "fieldname": "workers_enable_tea_allowance",
+   "fieldtype": "Check",
+   "label": "Workers Enable Tea Allowance",
+   "depends_on": "eval:doc.workers_enable_employer_statutory == 1"
+  },
+  {
+   "default": "5",
+   "fieldname": "workers_tea_allowance_per_day",
+   "fieldtype": "Currency",
+   "label": "Workers Tea Allowance (\u20b9/Day Worked)",
+   "depends_on": "eval:doc.workers_enable_employer_statutory == 1 && doc.workers_enable_tea_allowance == 1"
+  },
+  {
+   "default": "0",
+   "fieldname": "workers_enable_lunch_allowance",
+   "fieldtype": "Check",
+   "label": "Workers Enable Lunch Allowance",
+   "depends_on": "eval:doc.workers_enable_employer_statutory == 1"
+  },
+  {
+   "default": "50",
+   "fieldname": "workers_lunch_allowance_per_meal",
+   "fieldtype": "Currency",
+   "label": "Workers Lunch Allowance (\u20b9/Meal)",
+   "depends_on": "eval:doc.workers_enable_employer_statutory == 1 && doc.workers_enable_lunch_allowance == 1"
+  },
+  {
+   "fieldname": "drivers_settings_section",
+   "fieldtype": "Tab Break",
+   "label": "Drivers Settings"
+  },
+  {
+   "fieldname": "drivers_pt_section",
+   "fieldtype": "Section Break",
+   "label": "Professional Tax (PT)",
+   "collapsible": 1
   },
   {
    "fieldname": "drivers_enable_pt",
    "fieldtype": "Check",
    "label": "Drivers Enable PT",
-   "default": "1"
+   "default": "0"
   },
   {
    "fieldname": "drivers_pt_deduction_frequency",
    "fieldtype": "Select",
    "label": "Drivers PT Frequency",
    "default": "Half-Yearly Deduction",
-   "options": "Half-Yearly Deduction\nEvery Month Deduction"
+   "options": "Half-Yearly Deduction\nEvery Month Deduction",
+   "depends_on": "eval:doc.drivers_enable_pt == 1"
   },
   {
    "fieldname": "drivers_pt_half_yearly_months",
    "fieldtype": "Select",
    "label": "Drivers PT Half-Yearly Cycle Months",
    "default": "April, September",
-   "options": "April, September\nMarch, September\nApril, October"
+   "options": "April, September\nMarch, September\nApril, October",
+   "depends_on": "eval:doc.drivers_enable_pt == 1 && doc.drivers_pt_deduction_frequency == 'Half-Yearly Deduction'"
   },
   {
    "fieldname": "drivers_pt_slabs",
    "fieldtype": "Long Text",
    "label": "Drivers PT Slabs",
-   "default": ""
+   "default": "",
+   "depends_on": "eval:doc.drivers_enable_pt == 1"
+  },
+  {
+   "default": "Prof.Tax",
+   "fieldname": "drivers_pt_deduction_component",
+   "fieldtype": "Data",
+   "label": "Drivers PT Deduction Component",
+   "depends_on": "eval:doc.drivers_enable_pt == 1"
+  },
+  {
+   "fieldname": "drivers_emp_statutory_section",
+   "fieldtype": "Section Break",
+   "label": "Employee Statutory & Deductions",
+   "collapsible": 1
   },
   {
    "fieldname": "drivers_enable_auto_pf",
    "fieldtype": "Check",
    "label": "Drivers Enable Auto PF",
-   "default": "1"
+   "default": "0"
   },
   {
    "fieldname": "drivers_employee_pf_rate",
    "fieldtype": "Float",
    "label": "Drivers Employee PF Rate (%)",
-   "default": "12"
+   "default": "12",
+   "depends_on": "eval:doc.drivers_enable_auto_pf == 1"
   },
   {
    "fieldname": "drivers_pf_wage_ceiling",
    "fieldtype": "Currency",
    "label": "Drivers PF Statutory Wage Ceiling (\u20b9)",
-   "default": "15000"
+   "default": "15000",
+   "depends_on": "eval:doc.drivers_enable_auto_pf == 1"
   },
   {
    "fieldname": "drivers_employee_pf_max_amount",
    "fieldtype": "Currency",
    "label": "Drivers Max Employee PF Deduction (\u20b9)",
-   "default": "1800"
+   "default": "1800",
+   "depends_on": "eval:doc.drivers_enable_auto_pf == 1"
   },
   {
    "fieldname": "drivers_pf_wage_basis",
    "fieldtype": "Small Text",
    "label": "Drivers PF Wage Basis Components",
-   "default": "[\"Basic Pay\", \"DA\"]"
+   "default": "[\"Basic Pay\", \"DA\"]",
+   "depends_on": "eval:doc.drivers_enable_auto_pf == 1"
+  },
+  {
+   "default": "PF",
+   "fieldname": "drivers_pf_deduction_component",
+   "fieldtype": "Data",
+   "label": "Drivers PF Deduction Component",
+   "depends_on": "eval:doc.drivers_enable_auto_pf == 1"
   },
   {
    "fieldname": "drivers_enable_auto_esi",
    "fieldtype": "Check",
    "label": "Drivers Enable Auto ESI",
-   "default": "1"
+   "default": "0"
   },
   {
    "fieldname": "drivers_employee_esi_rate",
    "fieldtype": "Float",
    "label": "Drivers Employee ESI Rate (%)",
-   "default": "0.75"
+   "default": "0.75",
+   "depends_on": "eval:doc.drivers_enable_auto_esi == 1"
   },
   {
    "fieldname": "drivers_esi_wage_ceiling",
    "fieldtype": "Currency",
    "label": "Drivers ESI Statutory Wage Ceiling (\u20b9)",
-   "default": "21000"
+   "default": "21000",
+   "depends_on": "eval:doc.drivers_enable_auto_esi == 1"
   },
   {
    "fieldname": "drivers_esi_rounding_method",
    "fieldtype": "Select",
    "label": "Drivers ESI Rounding Method",
    "default": "Round Up to Next Rupee (ROUNDUP / CEIL)",
-   "options": "Round Up to Next Rupee (ROUNDUP / CEIL)\nStandard Nearest Rupee (ROUND)"
+   "options": "Round Up to Next Rupee (ROUNDUP / CEIL)\nStandard Nearest Rupee (ROUND)",
+   "depends_on": "eval:doc.drivers_enable_auto_esi == 1"
   },
   {
-   "fieldname": "drivers_ot_rate_multiplier",
-   "fieldtype": "Float",
-   "label": "Drivers OT Rate Multiplier",
-   "default": "2.0"
-  },
-  {
-   "fieldname": "drivers_employer_pf_rate",
-   "fieldtype": "Float",
-   "label": "Drivers Employer PF Rate (%)",
-   "default": "12"
-  },
-  {
-   "fieldname": "drivers_employer_pf_wage_ceiling",
-   "fieldtype": "Currency",
-   "label": "Drivers Employer PF Wage Ceiling (\u20b9)",
-   "default": "15000"
-  },
-  {
-   "fieldname": "drivers_employer_pf_max_amount",
-   "fieldtype": "Currency",
-   "label": "Drivers Max Employer PF Contribution (\u20b9)",
-   "default": "1800"
-  },
-  {
-   "fieldname": "drivers_pf_admin_rate",
-   "fieldtype": "Float",
-   "label": "Drivers PF Admin Charges Rate (%)",
-   "default": "0.5"
-  },
-  {
-   "fieldname": "drivers_edli_rate",
-   "fieldtype": "Float",
-   "label": "Drivers EDLI Rate (%)",
-   "default": "0.5"
-  },
-  {
-   "fieldname": "drivers_employer_esi_rate",
-   "fieldtype": "Float",
-   "label": "Drivers Employer ESI Rate (%)",
-   "default": "3.25"
-  },
-  {
-   "fieldname": "drivers_enable_tea_allowance",
-   "fieldtype": "Check",
-   "label": "Drivers Enable Tea Allowance",
-   "default": "1"
-  },
-  {
-   "fieldname": "drivers_tea_allowance_per_day",
-   "fieldtype": "Currency",
-   "label": "Drivers Tea Allowance (\u20b9/Day)",
-   "default": "5"
-  },
-  {
-   "fieldname": "drivers_enable_bonus_provision",
-   "fieldtype": "Check",
-   "label": "Drivers Enable Bonus Provision",
-   "default": "1"
-  },
-  {
-   "fieldname": "drivers_bonus_provision_rate",
-   "fieldtype": "Float",
-   "label": "Drivers Bonus Provision Rate (%)",
-   "default": "8.33"
-  },
-  {
-   "fieldname": "drivers_enable_el_provision",
-   "fieldtype": "Check",
-   "label": "Drivers Enable EL Provision",
-   "default": "1"
-  },
-  {
-   "fieldname": "drivers_el_provision_days_per_year",
-   "fieldtype": "Float",
-   "label": "Drivers EL Provision Days / Year",
-   "default": "15"
+   "default": "ESI",
+   "fieldname": "drivers_esi_deduction_component",
+   "fieldtype": "Data",
+   "label": "Drivers ESI Deduction Component",
+   "depends_on": "eval:doc.drivers_enable_auto_esi == 1"
   },
   {
    "fieldname": "drivers_enable_employee_tea_deduction",
@@ -1699,7 +1642,15 @@
    "fieldname": "drivers_employee_tea_deduction_per_day",
    "fieldtype": "Currency",
    "label": "Drivers Employee Tea Deduction (\u20b9/Day)",
-   "default": "0"
+   "default": "0",
+   "depends_on": "eval:doc.drivers_enable_employee_tea_deduction == 1"
+  },
+  {
+   "default": "Tea Deduction",
+   "fieldname": "drivers_tea_deduction_component",
+   "fieldtype": "Data",
+   "label": "Drivers Tea Deduction Component",
+   "depends_on": "eval:doc.drivers_enable_employee_tea_deduction == 1"
   },
   {
    "fieldname": "drivers_enable_employee_canteen_deduction",
@@ -1711,217 +1662,263 @@
    "fieldname": "drivers_employee_canteen_deduction_per_meal",
    "fieldtype": "Currency",
    "label": "Drivers Employee Canteen Deduction (\u20b9/Meal)",
-   "default": "0"
-  },
-  {
-   "default": "Prof.Tax",
-   "fieldname": "drivers_pt_deduction_component",
-   "fieldtype": "Data",
-   "label": "Drivers PT Deduction Component"
-  },
-  {
-   "default": "PF",
-   "fieldname": "drivers_pf_deduction_component",
-   "fieldtype": "Data",
-   "label": "Drivers PF Deduction Component"
-  },
-  {
-   "default": "ESI",
-   "fieldname": "drivers_esi_deduction_component",
-   "fieldtype": "Data",
-   "label": "Drivers ESI Deduction Component"
-  },
-  {
-   "default": "Tea Deduction",
-   "fieldname": "drivers_tea_deduction_component",
-   "fieldtype": "Data",
-   "label": "Drivers Tea Deduction Component"
+   "default": "0",
+   "depends_on": "eval:doc.drivers_enable_employee_canteen_deduction == 1"
   },
   {
    "default": "Canteen Deduction",
    "fieldname": "drivers_canteen_deduction_component",
    "fieldtype": "Data",
-   "label": "Drivers Canteen Deduction Component"
+   "label": "Drivers Canteen Deduction Component",
+   "depends_on": "eval:doc.drivers_enable_employee_canteen_deduction == 1"
   },
   {
-   "fieldname": "north_indian_settings_section",
+   "fieldname": "drivers_ot_bonus_section",
    "fieldtype": "Section Break",
-   "label": "North Indian Settings",
+   "label": "Overtime & Bonus",
    "collapsible": 1
   },
   {
-   "default": "100",
-   "fieldname": "north_indian_ot_rate",
+   "fieldname": "drivers_enable_overtime",
+   "fieldtype": "Check",
+   "label": "Drivers Enable Overtime & Bonus",
+   "default": "0"
+  },
+  {
+   "fieldname": "drivers_ot_rate_multiplier",
+   "fieldtype": "Float",
+   "label": "Drivers OT Rate Multiplier",
+   "default": "2.0",
+   "depends_on": "eval:doc.drivers_enable_overtime == 1"
+  },
+  {
+   "fieldname": "drivers_empr_statutory_section",
+   "fieldtype": "Section Break",
+   "label": "Employer Statutory & CTC",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "drivers_enable_employer_statutory",
+   "fieldtype": "Check",
+   "label": "Drivers Enable Employer Statutory & CTC",
+   "default": "0"
+  },
+  {
+   "fieldname": "drivers_employer_pf_rate",
+   "fieldtype": "Float",
+   "label": "Drivers Employer PF Rate (%)",
+   "default": "12",
+   "depends_on": "eval:doc.drivers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "drivers_employer_pf_wage_ceiling",
    "fieldtype": "Currency",
-   "label": "North Indian OT Rate (\u20b9/Hour)"
+   "label": "Drivers Employer PF Wage Ceiling (\u20b9)",
+   "default": "15000",
+   "depends_on": "eval:doc.drivers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "drivers_employer_pf_max_amount",
+   "fieldtype": "Currency",
+   "label": "Drivers Max Employer PF Contribution (\u20b9)",
+   "default": "1800",
+   "depends_on": "eval:doc.drivers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "drivers_pf_admin_rate",
+   "fieldtype": "Float",
+   "label": "Drivers PF Admin Charges Rate (%)",
+   "default": "0.5",
+   "depends_on": "eval:doc.drivers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "drivers_edli_rate",
+   "fieldtype": "Float",
+   "label": "Drivers EDLI Rate (%)",
+   "default": "0.5",
+   "depends_on": "eval:doc.drivers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "drivers_employer_esi_rate",
+   "fieldtype": "Float",
+   "label": "Drivers Employer ESI Rate (%)",
+   "default": "3.25",
+   "depends_on": "eval:doc.drivers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "drivers_enable_bonus_provision",
+   "fieldtype": "Check",
+   "label": "Drivers Enable Bonus Provision",
+   "default": "0",
+   "depends_on": "eval:doc.drivers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "drivers_bonus_provision_rate",
+   "fieldtype": "Float",
+   "label": "Drivers Bonus Provision Rate (%)",
+   "default": "8.33",
+   "depends_on": "eval:doc.drivers_enable_employer_statutory == 1 && doc.drivers_enable_bonus_provision == 1"
+  },
+  {
+   "fieldname": "drivers_enable_el_provision",
+   "fieldtype": "Check",
+   "label": "Drivers Enable EL Provision",
+   "default": "0",
+   "depends_on": "eval:doc.drivers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "drivers_el_provision_days_per_year",
+   "fieldtype": "Float",
+   "label": "Drivers EL Provision Days / Year",
+   "default": "15",
+   "depends_on": "eval:doc.drivers_enable_employer_statutory == 1 && doc.drivers_enable_el_provision == 1"
+  },
+  {
+   "fieldname": "drivers_enable_tea_allowance",
+   "fieldtype": "Check",
+   "label": "Drivers Enable Tea Allowance",
+   "default": "0",
+   "depends_on": "eval:doc.drivers_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "drivers_tea_allowance_per_day",
+   "fieldtype": "Currency",
+   "label": "Drivers Tea Allowance (\u20b9/Day)",
+   "default": "5",
+   "depends_on": "eval:doc.drivers_enable_employer_statutory == 1 && doc.drivers_enable_tea_allowance == 1"
+  },
+  {
+   "fieldname": "north_indian_settings_section",
+   "fieldtype": "Tab Break",
+   "label": "North Indian Settings"
+  },
+  {
+   "fieldname": "north_indian_pt_section",
+   "fieldtype": "Section Break",
+   "label": "Professional Tax (PT)",
+   "collapsible": 1
   },
   {
    "fieldname": "north_indian_enable_pt",
    "fieldtype": "Check",
    "label": "Enable North Indian PT",
-   "default": "1"
+   "default": "0"
   },
   {
    "fieldname": "north_indian_pt_deduction_frequency",
    "fieldtype": "Select",
    "label": "North Indian PT Frequency",
    "options": "Half-Yearly Deduction\nEvery Month Deduction",
-   "default": "Half-Yearly Deduction"
+   "default": "Half-Yearly Deduction",
+   "depends_on": "eval:doc.north_indian_enable_pt == 1"
   },
   {
    "fieldname": "north_indian_pt_half_yearly_months",
    "fieldtype": "Data",
    "label": "North Indian PT Deduction Months",
-   "default": "[\"09\", \"02\"]"
+   "default": "[\"09\", \"02\"]",
+   "depends_on": "eval:doc.north_indian_enable_pt == 1 && doc.north_indian_pt_deduction_frequency == 'Half-Yearly Deduction'"
   },
   {
    "fieldname": "north_indian_pt_slabs",
    "fieldtype": "Long Text",
-   "label": "North Indian PT Slabs"
+   "label": "North Indian PT Slabs",
+   "depends_on": "eval:doc.north_indian_enable_pt == 1"
+  },
+  {
+   "default": "Prof.Tax",
+   "fieldname": "north_indian_pt_deduction_component",
+   "fieldtype": "Data",
+   "label": "North Indian PT Deduction Component",
+   "depends_on": "eval:doc.north_indian_enable_pt == 1"
+  },
+  {
+   "fieldname": "north_indian_emp_statutory_section",
+   "fieldtype": "Section Break",
+   "label": "Employee Statutory & Deductions",
+   "collapsible": 1
   },
   {
    "fieldname": "north_indian_enable_auto_pf",
    "fieldtype": "Check",
    "label": "Enable North Indian PF",
-   "default": "1"
+   "default": "0"
+  },
+  {
+   "fieldname": "north_indian_apply_pf_ceiling",
+   "fieldtype": "Check",
+   "label": "North Indian Apply PF Wage Ceiling",
+   "default": "1",
+   "depends_on": "eval:doc.north_indian_enable_auto_pf == 1"
   },
   {
    "fieldname": "north_indian_employee_pf_rate",
    "fieldtype": "Float",
    "label": "North Indian Employee PF Rate (%)",
-   "default": "12"
+   "default": "12",
+   "depends_on": "eval:doc.north_indian_enable_auto_pf == 1"
   },
   {
    "fieldname": "north_indian_pf_wage_ceiling",
    "fieldtype": "Currency",
    "label": "North Indian PF Ceiling (\u20b9)",
-   "default": "15000"
+   "default": "15000",
+   "depends_on": "eval:doc.north_indian_enable_auto_pf == 1 && doc.north_indian_apply_pf_ceiling == 1"
   },
   {
    "fieldname": "north_indian_employee_pf_max_amount",
    "fieldtype": "Currency",
    "label": "North Indian Max Employee PF (\u20b9)",
-   "default": "1800"
+   "default": "1800",
+   "depends_on": "eval:doc.north_indian_enable_auto_pf == 1 && doc.north_indian_apply_pf_ceiling == 1"
   },
   {
    "fieldname": "north_indian_pf_wage_basis",
    "fieldtype": "Small Text",
-   "label": "North Indian PF Wage Basis"
+   "label": "North Indian PF Wage Basis",
+   "depends_on": "eval:doc.north_indian_enable_auto_pf == 1"
+  },
+  {
+   "default": "PF",
+   "fieldname": "north_indian_pf_deduction_component",
+   "fieldtype": "Data",
+   "label": "North Indian PF Deduction Component",
+   "depends_on": "eval:doc.north_indian_enable_auto_pf == 1"
   },
   {
    "fieldname": "north_indian_enable_auto_esi",
    "fieldtype": "Check",
    "label": "Enable North Indian ESI",
-   "default": "1"
+   "default": "0"
   },
   {
    "fieldname": "north_indian_employee_esi_rate",
    "fieldtype": "Float",
    "label": "North Indian Employee ESI Rate (%)",
-   "default": "0.75"
+   "default": "0.75",
+   "depends_on": "eval:doc.north_indian_enable_auto_esi == 1"
   },
   {
    "fieldname": "north_indian_esi_wage_ceiling",
    "fieldtype": "Currency",
    "label": "North Indian ESI Ceiling (\u20b9)",
-   "default": "21000"
+   "default": "21000",
+   "depends_on": "eval:doc.north_indian_enable_auto_esi == 1"
   },
   {
    "fieldname": "north_indian_esi_rounding_method",
    "fieldtype": "Select",
    "label": "North Indian ESI Rounding",
    "options": "Round Up to Next Rupee (ROUNDUP / CEIL)\nStandard Math Round (ROUND)",
-   "default": "Round Up to Next Rupee (ROUNDUP / CEIL)"
+   "default": "Round Up to Next Rupee (ROUNDUP / CEIL)",
+   "depends_on": "eval:doc.north_indian_enable_auto_esi == 1"
   },
   {
-   "fieldname": "north_indian_employer_pf_rate",
-   "fieldtype": "Float",
-   "label": "North Indian Employer PF Rate (%)",
-   "default": "12"
-  },
-  {
-   "fieldname": "north_indian_employer_pf_wage_ceiling",
-   "fieldtype": "Currency",
-   "label": "North Indian Employer PF Ceiling (\u20b9)",
-   "default": "15000"
-  },
-  {
-   "fieldname": "north_indian_employer_pf_max_amount",
-   "fieldtype": "Currency",
-   "label": "North Indian Max Employer PF (\u20b9)",
-   "default": "1800"
-  },
-  {
-   "fieldname": "north_indian_pf_admin_rate",
-   "fieldtype": "Float",
-   "label": "North Indian PF Admin Rate (%)",
-   "default": "0.5"
-  },
-  {
-   "fieldname": "north_indian_edli_rate",
-   "fieldtype": "Float",
-   "label": "North Indian EDLI Rate (%)",
-   "default": "0.5"
-  },
-  {
-   "fieldname": "north_indian_employer_esi_rate",
-   "fieldtype": "Float",
-   "label": "North Indian Employer ESI Rate (%)",
-   "default": "3.25"
-  },
-  {
-   "fieldname": "north_indian_enable_bonus_provision",
-   "fieldtype": "Check",
-   "label": "Enable North Indian Bonus Provision",
-   "default": "1"
-  },
-  {
-   "fieldname": "north_indian_bonus_provision_rate",
-   "fieldtype": "Float",
-   "label": "North Indian Bonus Provision Rate (%)",
-   "default": "8.33"
-  },
-  {
-   "fieldname": "north_indian_enable_el_provision",
-   "fieldtype": "Check",
-   "label": "Enable North Indian EL Provision",
-   "default": "1"
-  },
-  {
-   "fieldname": "north_indian_el_provision_days_per_year",
-   "fieldtype": "Float",
-   "label": "North Indian EL Provision Days / Year",
-   "default": "15.6"
-  },
-  {
-   "fieldname": "north_indian_apply_pf_ceiling",
-   "fieldtype": "Check",
-   "label": "North Indian Apply PF Wage Ceiling",
-   "default": "1"
-  },
-  {
-   "default": "1",
-   "fieldname": "north_indian_enable_tea_allowance",
-   "fieldtype": "Check",
-   "label": "North Indian Enable Tea Allowance"
-  },
-  {
-   "default": "5",
-   "fieldname": "north_indian_tea_allowance_per_day",
-   "fieldtype": "Currency",
-   "label": "North Indian Tea Allowance (\u20b9/Day)"
-  },
-  {
-   "default": "1",
-   "fieldname": "north_indian_enable_lunch_allowance",
-   "fieldtype": "Check",
-   "label": "North Indian Enable Lunch Allowance"
-  },
-  {
-   "default": "50",
-   "fieldname": "north_indian_lunch_allowance_per_meal",
-   "fieldtype": "Currency",
-   "label": "North Indian Lunch Allowance (\u20b9/Meal)"
+   "default": "ESI",
+   "fieldname": "north_indian_esi_deduction_component",
+   "fieldtype": "Data",
+   "label": "North Indian ESI Deduction Component",
+   "depends_on": "eval:doc.north_indian_enable_auto_esi == 1"
   },
   {
    "fieldname": "north_indian_enable_employee_tea_deduction",
@@ -1933,7 +1930,15 @@
    "fieldname": "north_indian_employee_tea_deduction_per_day",
    "fieldtype": "Currency",
    "label": "North Indian Employee Tea Deduction (\u20b9/Day)",
-   "default": "0"
+   "default": "0",
+   "depends_on": "eval:doc.north_indian_enable_employee_tea_deduction == 1"
+  },
+  {
+   "default": "Tea Deduction",
+   "fieldname": "north_indian_tea_deduction_component",
+   "fieldtype": "Data",
+   "label": "North Indian Tea Deduction Component",
+   "depends_on": "eval:doc.north_indian_enable_employee_tea_deduction == 1"
   },
   {
    "fieldname": "north_indian_enable_employee_canteen_deduction",
@@ -1945,37 +1950,144 @@
    "fieldname": "north_indian_employee_canteen_deduction_per_meal",
    "fieldtype": "Currency",
    "label": "North Indian Employee Canteen Deduction (\u20b9/Meal)",
-   "default": "0"
-  },
-  {
-   "default": "Prof.Tax",
-   "fieldname": "north_indian_pt_deduction_component",
-   "fieldtype": "Data",
-   "label": "North Indian PT Deduction Component"
-  },
-  {
-   "default": "PF",
-   "fieldname": "north_indian_pf_deduction_component",
-   "fieldtype": "Data",
-   "label": "North Indian PF Deduction Component"
-  },
-  {
-   "default": "ESI",
-   "fieldname": "north_indian_esi_deduction_component",
-   "fieldtype": "Data",
-   "label": "North Indian ESI Deduction Component"
-  },
-  {
-   "default": "Tea Deduction",
-   "fieldname": "north_indian_tea_deduction_component",
-   "fieldtype": "Data",
-   "label": "North Indian Tea Deduction Component"
+   "default": "0",
+   "depends_on": "eval:doc.north_indian_enable_employee_canteen_deduction == 1"
   },
   {
    "default": "Canteen Deduction",
    "fieldname": "north_indian_canteen_deduction_component",
    "fieldtype": "Data",
-   "label": "North Indian Canteen Deduction Component"
+   "label": "North Indian Canteen Deduction Component",
+   "depends_on": "eval:doc.north_indian_enable_employee_canteen_deduction == 1"
+  },
+  {
+   "fieldname": "north_indian_ot_bonus_section",
+   "fieldtype": "Section Break",
+   "label": "Overtime & Bonus",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "north_indian_enable_overtime",
+   "fieldtype": "Check",
+   "label": "North Indian Enable Overtime & Bonus",
+   "default": "0"
+  },
+  {
+   "default": "100",
+   "fieldname": "north_indian_ot_rate",
+   "fieldtype": "Currency",
+   "label": "North Indian OT Rate (\u20b9/Hour)",
+   "depends_on": "eval:doc.north_indian_enable_overtime == 1"
+  },
+  {
+   "fieldname": "north_indian_empr_statutory_section",
+   "fieldtype": "Section Break",
+   "label": "Employer Statutory & CTC",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "north_indian_enable_employer_statutory",
+   "fieldtype": "Check",
+   "label": "North Indian Enable Employer Statutory & CTC",
+   "default": "0"
+  },
+  {
+   "fieldname": "north_indian_employer_pf_rate",
+   "fieldtype": "Float",
+   "label": "North Indian Employer PF Rate (%)",
+   "default": "12",
+   "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "north_indian_employer_pf_wage_ceiling",
+   "fieldtype": "Currency",
+   "label": "North Indian Employer PF Ceiling (\u20b9)",
+   "default": "15000",
+   "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "north_indian_employer_pf_max_amount",
+   "fieldtype": "Currency",
+   "label": "North Indian Max Employer PF (\u20b9)",
+   "default": "1800",
+   "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "north_indian_pf_admin_rate",
+   "fieldtype": "Float",
+   "label": "North Indian PF Admin Rate (%)",
+   "default": "0.5",
+   "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "north_indian_edli_rate",
+   "fieldtype": "Float",
+   "label": "North Indian EDLI Rate (%)",
+   "default": "0.5",
+   "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "north_indian_employer_esi_rate",
+   "fieldtype": "Float",
+   "label": "North Indian Employer ESI Rate (%)",
+   "default": "3.25",
+   "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "north_indian_enable_bonus_provision",
+   "fieldtype": "Check",
+   "label": "Enable North Indian Bonus Provision",
+   "default": "0",
+   "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "north_indian_bonus_provision_rate",
+   "fieldtype": "Float",
+   "label": "North Indian Bonus Provision Rate (%)",
+   "default": "8.33",
+   "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1 && doc.north_indian_enable_bonus_provision == 1"
+  },
+  {
+   "fieldname": "north_indian_enable_el_provision",
+   "fieldtype": "Check",
+   "label": "Enable North Indian EL Provision",
+   "default": "0",
+   "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1"
+  },
+  {
+   "fieldname": "north_indian_el_provision_days_per_year",
+   "fieldtype": "Float",
+   "label": "North Indian EL Provision Days / Year",
+   "default": "15.6",
+   "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1 && doc.north_indian_enable_el_provision == 1"
+  },
+  {
+   "default": "0",
+   "fieldname": "north_indian_enable_tea_allowance",
+   "fieldtype": "Check",
+   "label": "North Indian Enable Tea Allowance",
+   "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1"
+  },
+  {
+   "default": "5",
+   "fieldname": "north_indian_tea_allowance_per_day",
+   "fieldtype": "Currency",
+   "label": "North Indian Tea Allowance (\u20b9/Day)",
+   "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1 && doc.north_indian_enable_tea_allowance == 1"
+  },
+  {
+   "default": "0",
+   "fieldname": "north_indian_enable_lunch_allowance",
+   "fieldtype": "Check",
+   "label": "North Indian Enable Lunch Allowance",
+   "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1"
+  },
+  {
+   "default": "50",
+   "fieldname": "north_indian_lunch_allowance_per_meal",
+   "fieldtype": "Currency",
+   "label": "North Indian Lunch Allowance (\u20b9/Meal)",
+   "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1 && doc.north_indian_enable_lunch_allowance == 1"
   },
   {
    "fieldname": "custom_rules_settings_section",
