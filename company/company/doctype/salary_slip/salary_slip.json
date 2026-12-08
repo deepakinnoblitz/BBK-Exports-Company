@@ -91,7 +91,8 @@
   "cl_balance",
   "is_edited",
   "absent_days",
-  "holiday_working_days"
+  "holiday_working_days",
+  "settings_snapshot"
  ],
  "fields": [
   {
@@ -655,6 +656,13 @@
    "fieldtype": "Float",
    "label": "Days Worked",
    "precision": "1"
+  },
+  {
+   "fieldname": "settings_snapshot",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "Settings Snapshot",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,

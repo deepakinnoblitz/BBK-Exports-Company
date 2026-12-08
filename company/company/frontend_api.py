@@ -2682,6 +2682,7 @@ def get_employee_dashboard_data(attendance_range="This Month"):
         absent_cnt = 0
         half_day_cnt = 0
         on_leave_cnt = 0
+        missing_cnt = 0
         holiday_cnt = 0
 
         j_date = joining_date if 'joining_date' in locals() and joining_date else data.get("joining_date")
@@ -2696,11 +2697,29 @@ def get_employee_dashboard_data(attendance_range="This Month"):
                 holiday_cnt += 1
                 continue
 
+            st = rec.get("status")
+            has_in = bool(rec.get("check_in"))
+            has_out = bool(rec.get("check_out"))
+            is_incomplete = has_in != has_out
+
+            if is_incomplete and rec_date <= today_date and not data["hide_missing"] and st not in ("On Leave", "Leave"):
+                missing_cnt += 1
+                continue
+
             if rec_date > today_date:
+                if st == "Present":
+                    present_cnt += 1
+                elif st == "Half Day":
+                    half_day_cnt += 1
+                elif st in ("On Leave", "Leave"):
+                    on_leave_cnt += 1
+                elif st == "Absent":
+                    absent_cnt += 1
+                elif st == "Missing" and not data["hide_missing"]:
+                    missing_cnt += 1
                 continue
 
             # Don't count today as Absent while the work day is still ongoing
-            st = rec.get("status")
             if rec_date == today_date and st == "Absent":
                 continue
 
@@ -2708,10 +2727,12 @@ def get_employee_dashboard_data(attendance_range="This Month"):
                 present_cnt += 1
             elif st == "Half Day":
                 half_day_cnt += 1
-            elif st == "On Leave" or st == "Leave":
+            elif st in ("On Leave", "Leave"):
                 on_leave_cnt += 1
             elif st == "Absent":
                 absent_cnt += 1
+            elif st == "Missing" and not data["hide_missing"]:
+                missing_cnt += 1
 
         total_days_in_month = (month_end - month_start).days + 1
         working_days_in_month = max(0, total_days_in_month - holiday_cnt)
@@ -2734,7 +2755,7 @@ def get_employee_dashboard_data(attendance_range="This Month"):
             "absent": absent_cnt,
             "half_day": half_day_cnt,
             "on_leave": on_leave_cnt,
-            "missing": 0,
+            "missing": missing_cnt,
             "holiday": holiday_cnt,
             "total_days": working_days_in_month,
             "calendar_total": total_days_in_month,
