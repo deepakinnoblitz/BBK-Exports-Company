@@ -335,6 +335,26 @@ def get_attendance_transfer_details(transfer_id=None, attendance_id=None):
     doc = frappe.get_doc("Attendance Transfer", transfer_id)
     doc_dict = doc.as_dict()
 
+    att_names = list({
+        it.get("target_attendance") or it.get("source_attendance")
+        for it in doc_dict.get("items", [])
+        if it.get("target_attendance") or it.get("source_attendance")
+    })
+    if att_names:
+        att_rows = frappe.get_all(
+            "Attendance",
+            filters={"name": ["in", att_names]},
+            fields=["name", "working_hours_display", "working_hours_decimal"],
+        )
+        att_map = {r["name"]: r for r in att_rows}
+        for it in doc_dict.get("items", []):
+            att_name = it.get("target_attendance") or it.get("source_attendance")
+            att_info = att_map.get(att_name)
+            if att_info:
+                it["working_hours_display"] = att_info.get("working_hours_display") or ""
+                if att_info.get("working_hours_decimal") is not None:
+                    it["source_working_hours"] = flt(att_info.get("working_hours_decimal"))
+
     return doc_dict
 
 @frappe.whitelist()
