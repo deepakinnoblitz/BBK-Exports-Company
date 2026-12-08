@@ -43,7 +43,7 @@ app_include_js = [
     "/assets/company/js/desk_redirect.js?v=4",
 ]
 
-app_include_css = "/assets/company/css/custom.css?v=17"
+app_include_css = "/assets/company/css/custom.css?v=19"
 
 
 doc_events = {
