@@ -157,7 +157,7 @@ frappe.ui.form.on("HRMS Settings", {
 		const btn = frm.add_custom_button(__("Reset Salary Slip Settings"), () => {
 			frappe.confirm(
 				__(
-					"Reset all Salary Slip Settings (General Calculation, LWF, TDS, Staff - CTC, Staff - Non CTC, Workers, Drivers, North Indian, and Custom Rules) to their default values? Logo/Branding, Dashboard, Notifications, Currency, Call, and Sidebar settings will not be changed."
+					"Reset all Salary Slip Settings (General Calculation, LWF, TDS, Staff - CTC, Staff - Non CTC, Workers, Drivers, North Indian Worker, and Custom Rules) to their default values? Logo/Branding, Dashboard, Notifications, Currency, Call, and Sidebar settings will not be changed."
 				),
 				() => {
 					frappe.call({

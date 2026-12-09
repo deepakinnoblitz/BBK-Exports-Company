@@ -266,7 +266,7 @@ def run(count=1000, batch_size=100):
         if designation == "Workers":
             emp_type = "Workers - Skilled"
         elif designation == "North Indian Staff":
-            emp_type = "North Indian Staff - Non CTC"
+            emp_type = "North Indian Worker"
         else:
             emp_type = "Staff - CTC"
 
