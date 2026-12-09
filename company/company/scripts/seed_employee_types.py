@@ -10,8 +10,7 @@ def run():
     employee_types_to_create = [
         {"employee_type": "Staff", "category_type": "CTC"},
         {"employee_type": "Staff", "category_type": "Non CTC"},
-        {"employee_type": "North Indian", "category_type": "CTC"},
-        {"employee_type": "North Indian", "category_type": "Non CTC"},
+        {"employee_type": "North Indian Worker", "category_type": "General"},
         {"employee_type": "Workers", "category_type": "Skilled"},
         {"employee_type": "Workers", "category_type": "Semi Skilled"},
         {"employee_type": "Workers", "category_type": "Unskilled"},
