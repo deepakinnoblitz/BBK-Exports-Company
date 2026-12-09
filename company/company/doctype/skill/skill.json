@@ -1,8 +1,9 @@
 {
  "actions": [],
+ "allow_import": 1,
  "allow_rename": 1,
  "autoname": "field:skill_name",
- "creation": "2026-10-12 12:00:00.000000",
+ "creation": "2026-10-12 12:00:00",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -49,7 +50,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-12 12:00:00.000000",
+ "modified": "2026-12-09 15:12:02.873972",
  "modified_by": "Administrator",
  "module": "Company",
  "name": "Skill",
@@ -93,17 +94,12 @@
    "write": 1
   },
   {
-   "create": 0,
-   "delete": 0,
-   "email": 0,
    "export": 1,
    "print": 1,
    "read": 1,
    "report": 1,
    "role": "Employee",
-   "select": 1,
-   "share": 0,
-   "write": 0
+   "select": 1
   }
  ],
  "quick_entry": 1,
@@ -111,5 +107,6 @@
  "search_fields": "skill_name",
  "sort_field": "creation",
  "sort_order": "DESC",
+ "states": [],
  "title_field": "skill_name"
 }
