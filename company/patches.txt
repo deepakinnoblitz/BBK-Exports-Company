@@ -4,4 +4,3 @@
 
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
-company.patches.rename_north_indian_to_north_indian_worker
