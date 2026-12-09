@@ -1,5 +1,6 @@
 {
  "actions": [],
+ "allow_import": 1,
  "allow_rename": 1,
  "autoname": "field:blood_group",
  "creation": "2026-07-22 16:43:03.580831",
@@ -21,7 +22,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-07-22 17:15:00.000000",
+ "modified": "2026-12-09 15:12:26.732224",
  "modified_by": "Administrator",
  "module": "Company",
  "name": "Blood Group",
