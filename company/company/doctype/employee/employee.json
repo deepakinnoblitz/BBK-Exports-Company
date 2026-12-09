@@ -40,6 +40,7 @@
   "skill_level",
   "production_type",
   "line_order",
+  "line_status",
   "shift",
   "weekly_off",
   "bus_travel_route",
@@ -375,6 +376,12 @@
    "fieldtype": "Link",
    "label": "Line Order",
    "options": "Line Order"
+  },
+  {
+   "fieldname": "line_status",
+   "fieldtype": "Link",
+   "label": "Line Status",
+   "options": "Line Status"
   },
   {
    "fieldname": "shift",
