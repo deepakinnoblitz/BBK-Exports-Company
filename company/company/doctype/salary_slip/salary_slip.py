@@ -161,10 +161,10 @@ def get_category_setting(settings, fieldname, emp_type="", default=None):
             prefixes = ["staff_ctc_", "staff_"]
         else:
             prefixes = ["staff_non_ctc_", "staff_ctc_", "staff_"]
-    elif "worker" in emp_type_clean:
-        prefixes = ["workers_"]
     elif "north indian" in emp_type_clean:
         prefixes = ["north_indian_"]
+    elif "worker" in emp_type_clean:
+        prefixes = ["workers_"]
     elif "driver" in emp_type_clean:
         prefixes = ["drivers_"]
     
@@ -252,7 +252,13 @@ def calculate_overtime_pay(emp, gross_salary, ot_hours, settings, basic_salary=N
         val = getattr(settings, f_name, None) if not isinstance(settings, dict) else settings.get(f_name, None)
         return flt(val) if (val is not None and val != "") else default
     
-    if "worker" in emp_type_lower:
+    if "north indian" in emp_type_lower:
+        if not cint(get_category_setting(settings, "enable_overtime", emp_type_lower, default=0)):
+            return 0.0
+        rate = _get_setting_val("north_indian_ot_rate", 100.0)
+        # Formula: rate * OT Hours
+        return excel_round(rate * ot_h)
+    elif "worker" in emp_type_lower:
         if not cint(get_category_setting(settings, "enable_overtime", emp_type_lower, default=0)):
             return 0.0
         multiplier = _get_setting_val("workers_ot_rate_multiplier", 2.0)
@@ -266,12 +272,6 @@ def calculate_overtime_pay(emp, gross_salary, ot_hours, settings, basic_salary=N
         # Formula: ROUND(Gross Salary / 26 / 8 * OT Hours, 0) * multiplier
         single_rate_ot = excel_round((flt(gross_salary) / 26.0 / 8.0) * ot_h)
         return excel_round(single_rate_ot * multiplier)
-    elif "north indian" in emp_type_lower:
-        if not cint(get_category_setting(settings, "enable_overtime", emp_type_lower, default=0)):
-            return 0.0
-        rate = _get_setting_val("north_indian_ot_rate", 100.0)
-        # Formula: rate * OT Hours
-        return excel_round(rate * ot_h)
     return 0.0
 
 
@@ -298,7 +298,7 @@ def calculate_attendance_bonus(emp, absent_days, settings):
                     return bonus
 
     # 2. Existing Default / Fallback: Workers Attendance Bonus
-    if "worker" in emp_type_lower:
+    if "worker" in emp_type_lower and "north indian" not in emp_type_lower:
         if not cint(get_category_setting(settings, "enable_overtime", emp_type_lower, default=0)):
             return 0.0
         val = getattr(settings, "workers_attendance_bonus", None) if not isinstance(settings, dict) else settings.get("workers_attendance_bonus", None)
@@ -977,10 +977,10 @@ def calculate_lwf(emp, gross_salary, pay_period_start, settings, employee_id=Non
             category_key = "staff_non_ctc"
         else:
             category_key = "staff_ctc"
-    elif "worker" in emp_type_clean:
-        category_key = "workers"
     elif "north indian" in emp_type_clean:
         category_key = "north_indian"
+    elif "worker" in emp_type_clean:
+        category_key = "workers"
     elif "driver" in emp_type_clean:
         category_key = "drivers"
 
