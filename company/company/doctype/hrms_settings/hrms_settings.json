@@ -1786,7 +1786,7 @@
   {
    "fieldname": "north_indian_settings_section",
    "fieldtype": "Tab Break",
-   "label": "North Indian Settings"
+   "label": "North Indian Worker Settings"
   },
   {
    "collapsible": 1,
@@ -1798,14 +1798,14 @@
    "default": "0",
    "fieldname": "north_indian_enable_pt",
    "fieldtype": "Check",
-   "label": "Enable North Indian PT"
+   "label": "Enable North Indian Worker PT"
   },
   {
    "default": "Half-Yearly Deduction",
    "depends_on": "eval:doc.north_indian_enable_pt == 1",
    "fieldname": "north_indian_pt_deduction_frequency",
    "fieldtype": "Select",
-   "label": "North Indian PT Frequency",
+   "label": "North Indian Worker PT Frequency",
    "options": "Half-Yearly Deduction\nEvery Month Deduction"
   },
   {
@@ -1813,20 +1813,20 @@
    "depends_on": "eval:doc.north_indian_enable_pt == 1 && doc.north_indian_pt_deduction_frequency == 'Half-Yearly Deduction'",
    "fieldname": "north_indian_pt_half_yearly_months",
    "fieldtype": "Data",
-   "label": "North Indian PT Deduction Months"
+   "label": "North Indian Worker PT Deduction Months"
   },
   {
    "depends_on": "eval:doc.north_indian_enable_pt == 1",
    "fieldname": "north_indian_pt_slabs",
    "fieldtype": "Long Text",
-   "label": "North Indian PT Slabs"
+   "label": "North Indian Worker PT Slabs"
   },
   {
    "default": "Prof.Tax",
    "depends_on": "eval:doc.north_indian_enable_pt == 1",
    "fieldname": "north_indian_pt_deduction_component",
    "fieldtype": "Data",
-   "label": "North Indian PT Deduction Component"
+   "label": "North Indian Worker PT Deduction Component"
   },
   {
    "collapsible": 1,
@@ -1838,75 +1838,75 @@
    "default": "0",
    "fieldname": "north_indian_enable_auto_pf",
    "fieldtype": "Check",
-   "label": "Enable North Indian PF"
+   "label": "Enable North Indian Worker PF"
   },
   {
    "default": "1",
    "depends_on": "eval:doc.north_indian_enable_auto_pf == 1",
    "fieldname": "north_indian_apply_pf_ceiling",
    "fieldtype": "Check",
-   "label": "North Indian Apply PF Wage Ceiling"
+   "label": "North Indian Worker Apply PF Wage Ceiling"
   },
   {
    "default": "12",
    "depends_on": "eval:doc.north_indian_enable_auto_pf == 1",
    "fieldname": "north_indian_employee_pf_rate",
    "fieldtype": "Float",
-   "label": "North Indian Employee PF Rate (%)"
+   "label": "North Indian Worker Employee PF Rate (%)"
   },
   {
    "default": "15000",
    "depends_on": "eval:doc.north_indian_enable_auto_pf == 1 && doc.north_indian_apply_pf_ceiling == 1",
    "fieldname": "north_indian_pf_wage_ceiling",
    "fieldtype": "Currency",
-   "label": "North Indian PF Ceiling (\u20b9)"
+   "label": "North Indian Worker PF Ceiling (\u20b9)"
   },
   {
    "default": "1800",
    "depends_on": "eval:doc.north_indian_enable_auto_pf == 1 && doc.north_indian_apply_pf_ceiling == 1",
    "fieldname": "north_indian_employee_pf_max_amount",
    "fieldtype": "Currency",
-   "label": "North Indian Max Employee PF (\u20b9)"
+   "label": "North Indian Worker Max Employee PF (\u20b9)"
   },
   {
    "depends_on": "eval:doc.north_indian_enable_auto_pf == 1",
    "fieldname": "north_indian_pf_wage_basis",
    "fieldtype": "Small Text",
-   "label": "North Indian PF Wage Basis"
+   "label": "North Indian Worker PF Wage Basis"
   },
   {
    "default": "PF",
    "depends_on": "eval:doc.north_indian_enable_auto_pf == 1",
    "fieldname": "north_indian_pf_deduction_component",
    "fieldtype": "Data",
-   "label": "North Indian PF Deduction Component"
+   "label": "North Indian Worker PF Deduction Component"
   },
   {
    "default": "0",
    "fieldname": "north_indian_enable_auto_esi",
    "fieldtype": "Check",
-   "label": "Enable North Indian ESI"
+   "label": "Enable North Indian Worker ESI"
   },
   {
    "default": "0.75",
    "depends_on": "eval:doc.north_indian_enable_auto_esi == 1",
    "fieldname": "north_indian_employee_esi_rate",
    "fieldtype": "Float",
-   "label": "North Indian Employee ESI Rate (%)"
+   "label": "North Indian Worker Employee ESI Rate (%)"
   },
   {
    "default": "21000",
    "depends_on": "eval:doc.north_indian_enable_auto_esi == 1",
    "fieldname": "north_indian_esi_wage_ceiling",
    "fieldtype": "Currency",
-   "label": "North Indian ESI Ceiling (\u20b9)"
+   "label": "North Indian Worker ESI Ceiling (\u20b9)"
   },
   {
    "default": "Round Up to Next Rupee (ROUNDUP / CEIL)",
    "depends_on": "eval:doc.north_indian_enable_auto_esi == 1",
    "fieldname": "north_indian_esi_rounding_method",
    "fieldtype": "Select",
-   "label": "North Indian ESI Rounding",
+   "label": "North Indian Worker ESI Rounding",
    "options": "Round Up to Next Rupee (ROUNDUP / CEIL)\nStandard Math Round (ROUND)"
   },
   {
@@ -1914,47 +1914,47 @@
    "depends_on": "eval:doc.north_indian_enable_auto_esi == 1",
    "fieldname": "north_indian_esi_deduction_component",
    "fieldtype": "Data",
-   "label": "North Indian ESI Deduction Component"
+   "label": "North Indian Worker ESI Deduction Component"
   },
   {
    "default": "0",
    "fieldname": "north_indian_enable_employee_tea_deduction",
    "fieldtype": "Check",
-   "label": "North Indian Enable Employee Tea Deduction"
+   "label": "North Indian Worker Enable Employee Tea Deduction"
   },
   {
    "default": "0",
    "depends_on": "eval:doc.north_indian_enable_employee_tea_deduction == 1",
    "fieldname": "north_indian_employee_tea_deduction_per_day",
    "fieldtype": "Currency",
-   "label": "North Indian Employee Tea Deduction (\u20b9/Day)"
+   "label": "North Indian Worker Employee Tea Deduction (\u20b9/Day)"
   },
   {
    "default": "Tea Deduction",
    "depends_on": "eval:doc.north_indian_enable_employee_tea_deduction == 1",
    "fieldname": "north_indian_tea_deduction_component",
    "fieldtype": "Data",
-   "label": "North Indian Tea Deduction Component"
+   "label": "North Indian Worker Tea Deduction Component"
   },
   {
    "default": "0",
    "fieldname": "north_indian_enable_employee_canteen_deduction",
    "fieldtype": "Check",
-   "label": "North Indian Enable Employee Canteen Deduction"
+   "label": "North Indian Worker Enable Employee Canteen Deduction"
   },
   {
    "default": "0",
    "depends_on": "eval:doc.north_indian_enable_employee_canteen_deduction == 1",
    "fieldname": "north_indian_employee_canteen_deduction_per_meal",
    "fieldtype": "Currency",
-   "label": "North Indian Employee Canteen Deduction (\u20b9/Meal)"
+   "label": "North Indian Worker Employee Canteen Deduction (\u20b9/Meal)"
   },
   {
    "default": "Canteen Deduction",
    "depends_on": "eval:doc.north_indian_enable_employee_canteen_deduction == 1",
    "fieldname": "north_indian_canteen_deduction_component",
    "fieldtype": "Data",
-   "label": "North Indian Canteen Deduction Component"
+   "label": "North Indian Worker Canteen Deduction Component"
   },
   {
    "collapsible": 1,
@@ -1966,14 +1966,14 @@
    "default": "0",
    "fieldname": "north_indian_enable_overtime",
    "fieldtype": "Check",
-   "label": "North Indian Enable Overtime & Bonus"
+   "label": "North Indian Worker Enable Overtime & Bonus"
   },
   {
    "default": "100",
    "depends_on": "eval:doc.north_indian_enable_overtime == 1",
    "fieldname": "north_indian_ot_rate",
    "fieldtype": "Currency",
-   "label": "North Indian OT Rate (\u20b9/Hour)"
+   "label": "North Indian Worker OT Rate (\u20b9/Hour)"
   },
   {
    "collapsible": 1,
@@ -1985,105 +1985,105 @@
    "default": "0",
    "fieldname": "north_indian_enable_employer_statutory",
    "fieldtype": "Check",
-   "label": "North Indian Enable Employer Statutory & CTC"
+   "label": "North Indian Worker Enable Employer Statutory & CTC"
   },
   {
    "default": "12",
    "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1",
    "fieldname": "north_indian_employer_pf_rate",
    "fieldtype": "Float",
-   "label": "North Indian Employer PF Rate (%)"
+   "label": "North Indian Worker Employer PF Rate (%)"
   },
   {
    "default": "15000",
    "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1",
    "fieldname": "north_indian_employer_pf_wage_ceiling",
    "fieldtype": "Currency",
-   "label": "North Indian Employer PF Ceiling (\u20b9)"
+   "label": "North Indian Worker Employer PF Ceiling (\u20b9)"
   },
   {
    "default": "1800",
    "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1",
    "fieldname": "north_indian_employer_pf_max_amount",
    "fieldtype": "Currency",
-   "label": "North Indian Max Employer PF (\u20b9)"
+   "label": "North Indian Worker Max Employer PF (\u20b9)"
   },
   {
    "default": "0.5",
    "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1",
    "fieldname": "north_indian_pf_admin_rate",
    "fieldtype": "Float",
-   "label": "North Indian PF Admin Rate (%)"
+   "label": "North Indian Worker PF Admin Rate (%)"
   },
   {
    "default": "0.5",
    "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1",
    "fieldname": "north_indian_edli_rate",
    "fieldtype": "Float",
-   "label": "North Indian EDLI Rate (%)"
+   "label": "North Indian Worker EDLI Rate (%)"
   },
   {
    "default": "3.25",
    "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1",
    "fieldname": "north_indian_employer_esi_rate",
    "fieldtype": "Float",
-   "label": "North Indian Employer ESI Rate (%)"
+   "label": "North Indian Worker Employer ESI Rate (%)"
   },
   {
    "default": "0",
    "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1",
    "fieldname": "north_indian_enable_bonus_provision",
    "fieldtype": "Check",
-   "label": "Enable North Indian Bonus Provision"
+   "label": "Enable North Indian Worker Bonus Provision"
   },
   {
    "default": "8.33",
    "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1 && doc.north_indian_enable_bonus_provision == 1",
    "fieldname": "north_indian_bonus_provision_rate",
    "fieldtype": "Float",
-   "label": "North Indian Bonus Provision Rate (%)"
+   "label": "North Indian Worker Bonus Provision Rate (%)"
   },
   {
    "default": "0",
    "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1",
    "fieldname": "north_indian_enable_el_provision",
    "fieldtype": "Check",
-   "label": "Enable North Indian EL Provision"
+   "label": "Enable North Indian Worker EL Provision"
   },
   {
    "default": "15.6",
    "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1 && doc.north_indian_enable_el_provision == 1",
    "fieldname": "north_indian_el_provision_days_per_year",
    "fieldtype": "Float",
-   "label": "North Indian EL Provision Days / Year"
+   "label": "North Indian Worker EL Provision Days / Year"
   },
   {
    "default": "0",
    "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1",
    "fieldname": "north_indian_enable_tea_allowance",
    "fieldtype": "Check",
-   "label": "North Indian Enable Tea Allowance"
+   "label": "North Indian Worker Enable Tea Allowance"
   },
   {
    "default": "5",
    "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1 && doc.north_indian_enable_tea_allowance == 1",
    "fieldname": "north_indian_tea_allowance_per_day",
    "fieldtype": "Currency",
-   "label": "North Indian Tea Allowance (\u20b9/Day)"
+   "label": "North Indian Worker Tea Allowance (\u20b9/Day)"
   },
   {
    "default": "0",
    "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1",
    "fieldname": "north_indian_enable_lunch_allowance",
    "fieldtype": "Check",
-   "label": "North Indian Enable Lunch Allowance"
+   "label": "North Indian Worker Enable Lunch Allowance"
   },
   {
    "default": "50",
    "depends_on": "eval:doc.north_indian_enable_employer_statutory == 1 && doc.north_indian_enable_lunch_allowance == 1",
    "fieldname": "north_indian_lunch_allowance_per_meal",
    "fieldtype": "Currency",
-   "label": "North Indian Lunch Allowance (\u20b9/Meal)"
+   "label": "North Indian Worker Lunch Allowance (\u20b9/Meal)"
   },
   {
    "collapsible": 1,
