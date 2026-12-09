@@ -130,9 +130,9 @@ class Employee(Document):
 	def validate_status_and_dol(self):
 		if self.status == "Active":
 			self.date_of_leaving = None
-		elif self.status == "Inactive":
+		elif self.status in ("Inactive", "Left"):
 			if not self.date_of_leaving:
-				frappe.throw(frappe._("Date of Leaving (DOL) is required when Status is Inactive."))
+				frappe.throw(frappe._(f"Date of Leaving (DOL) is required when Status is {self.status}."))
 			if self.date_of_leaving and self.date_of_joining:
 				if getdate(self.date_of_leaving) < getdate(self.date_of_joining):
 					frappe.throw(frappe._("Date of Leaving cannot be before Date of Joining."))
