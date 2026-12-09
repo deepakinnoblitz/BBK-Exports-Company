@@ -1,5 +1,6 @@
 {
  "actions": [],
+ "allow_import": 1,
  "allow_rename": 1,
  "autoname": "field:department_name",
  "creation": "2025-09-24 16:23:38.809925",
@@ -60,7 +61,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-02-17 11:42:52.991834",
+ "modified": "2026-12-09 15:04:07.158643",
  "modified_by": "Administrator",
  "module": "Company",
  "name": "Department",
@@ -81,16 +82,16 @@
   },
   {
    "create": 1,
+   "delete": 1,
    "email": 1,
    "export": 1,
    "print": 1,
    "read": 1,
-   "delete": 1,
    "report": 1,
    "role": "HR",
+   "select": 1,
    "share": 1,
-   "write": 1,
-   "select": 1
+   "write": 1
   },
   {
    "read": 1,
