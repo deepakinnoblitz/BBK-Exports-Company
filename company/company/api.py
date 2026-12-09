@@ -4113,9 +4113,15 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
                 doc.date_of_joining = today()
 
             status_val = str(row.get("status") or "Active").strip()
-            doc.status = "Inactive" if status_val.lower() == "inactive" else "Active"
+            status_lower = status_val.lower()
+            if status_lower == "inactive":
+                doc.status = "Inactive"
+            elif status_lower == "left":
+                doc.status = "Left"
+            else:
+                doc.status = "Active"
 
-            if doc.status == "Inactive" and "date_of_leaving" in row and row["date_of_leaving"]:
+            if doc.status in ("Inactive", "Left") and "date_of_leaving" in row and row["date_of_leaving"]:
                 parsed_dol = _parse_date(row["date_of_leaving"])
                 if parsed_dol:
                     doc.date_of_leaving = parsed_dol
