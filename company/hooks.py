@@ -43,7 +43,7 @@ app_include_js = [
     "/assets/company/js/desk_redirect.js?v=4",
 ]
 
-app_include_css = "/assets/company/css/custom.css?v=17"
+app_include_css = "/assets/company/css/custom.css?v=19"
 
 
 doc_events = {
@@ -194,7 +194,8 @@ spa_routes = [
     "email-templates", "email-campaigns", "email-automations", "email-settings", "whatsapp-templates",
     "whatsapp-automation", "whatsapp-settings", "whatsapp-campaigns", "lead-integration", "sales-target-entry", "role-permissions", 
     "employee-type", "line-order", "shift", "bus-travel-route", "blood-group", "hr-document-category", "shift-roster", "monthly-roster",
-    "shift-rotation", "line-roster", "monthly-line-roster", "line-rotation", "face-line-change", "canteen", "skill", "hr-document-generation"
+    "shift-rotation", "line-roster", "monthly-line-roster", "line-rotation", "face-line-change", "canteen", "skill", "hr-document-generation",
+    "line-status"
 ]
 
 website_route_rules = []
@@ -287,10 +288,11 @@ role_home_page = {
 # ----------
 
 # add methods and filters to jinja environment
-# jinja = {
-# 	"methods": "company.utils.jinja_methods",
-# 	"filters": "company.utils.jinja_filters"
-# }
+jinja = {
+	"methods": [
+		"company.company.print_translation.translate_pay_label",
+	],
+}
 
 # Installation & Migration
 # ------------------------

@@ -2549,22 +2549,27 @@ def get_employee_dashboard_data(attendance_range="This Month"):
 
         # 3a. Fetch Approved Leave Applications for this month
         leave_app_map = {}
+        leave_paid_map = {}
         try:
             leaves = frappe.db.sql("""
-                SELECT from_date, to_date, leave_type, half_day
-                FROM `tabLeave Application`
-                WHERE employee = %s
-                AND workflow_state = 'Approved'
-                AND from_date <= %s
-                AND to_date >= %s
-                AND docstatus < 2
+                SELECT la.from_date, la.to_date, la.leave_type, la.half_day,
+                       COALESCE(lt.is_paid, 0) as is_paid
+                FROM `tabLeave Application` la
+                LEFT JOIN `tabLeave Type` lt ON lt.name = la.leave_type
+                WHERE la.employee = %s
+                AND la.workflow_state = 'Approved'
+                AND la.from_date <= %s
+                AND la.to_date >= %s
+                AND la.docstatus < 2
             """, (employee, month_end, month_start), as_dict=True)
             for l in leaves:
                 d_p = max(frappe.utils.getdate(l.from_date), month_start)
                 d_e = min(frappe.utils.getdate(l.to_date), month_end)
                 l_type = f"{l.leave_type} (Half Day)" if l.get("half_day") else l.leave_type
+                is_paid_leave = bool(l.get("is_paid"))
                 while d_p <= d_e:
                     leave_app_map[str(d_p)] = l_type
+                    leave_paid_map[str(d_p)] = is_paid_leave
                     d_p = frappe.utils.getdate(frappe.utils.add_days(d_p, 1))
         except Exception:
             pass
@@ -2663,6 +2668,7 @@ def get_employee_dashboard_data(attendance_range="This Month"):
             if d_str in leave_app_map and day_record["status"] not in ["Present", "Half Day"]:
                 day_record["status"] = "On Leave"
                 day_record["leave_type"] = leave_app_map[d_str]
+                day_record["leave_is_paid"] = leave_paid_map.get(d_str, False)
 
             if day_record["status"] == "Not Marked" and d_str < today_str:
                 day_record["status"] = "Absent"
@@ -2682,6 +2688,7 @@ def get_employee_dashboard_data(attendance_range="This Month"):
         absent_cnt = 0
         half_day_cnt = 0
         on_leave_cnt = 0
+        missing_cnt = 0
         holiday_cnt = 0
 
         j_date = joining_date if 'joining_date' in locals() and joining_date else data.get("joining_date")
@@ -2696,11 +2703,32 @@ def get_employee_dashboard_data(attendance_range="This Month"):
                 holiday_cnt += 1
                 continue
 
+            st = rec.get("status")
+            has_in = bool(rec.get("check_in"))
+            has_out = bool(rec.get("check_out"))
+            is_incomplete = has_in != has_out
+
+            if is_incomplete and rec_date <= today_date and not data["hide_missing"] and st not in ("On Leave", "Leave"):
+                missing_cnt += 1
+                continue
+
             if rec_date > today_date:
+                if st == "Present":
+                    present_cnt += 1
+                elif st == "Half Day":
+                    half_day_cnt += 1
+                elif st in ("On Leave", "Leave"):
+                    if rec.get("leave_is_paid"):
+                        present_cnt += 1
+                    else:
+                        absent_cnt += 1
+                elif st == "Absent":
+                    absent_cnt += 1
+                elif st == "Missing" and not data["hide_missing"]:
+                    missing_cnt += 1
                 continue
 
             # Don't count today as Absent while the work day is still ongoing
-            st = rec.get("status")
             if rec_date == today_date and st == "Absent":
                 continue
 
@@ -2708,10 +2736,15 @@ def get_employee_dashboard_data(attendance_range="This Month"):
                 present_cnt += 1
             elif st == "Half Day":
                 half_day_cnt += 1
-            elif st == "On Leave" or st == "Leave":
-                on_leave_cnt += 1
+            elif st in ("On Leave", "Leave"):
+                if rec.get("leave_is_paid"):
+                    present_cnt += 1
+                else:
+                    absent_cnt += 1
             elif st == "Absent":
                 absent_cnt += 1
+            elif st == "Missing" and not data["hide_missing"]:
+                missing_cnt += 1
 
         total_days_in_month = (month_end - month_start).days + 1
         working_days_in_month = max(0, total_days_in_month - holiday_cnt)
@@ -2734,7 +2767,7 @@ def get_employee_dashboard_data(attendance_range="This Month"):
             "absent": absent_cnt,
             "half_day": half_day_cnt,
             "on_leave": on_leave_cnt,
-            "missing": 0,
+            "missing": missing_cnt,
             "holiday": holiday_cnt,
             "total_days": working_days_in_month,
             "calendar_total": total_days_in_month,

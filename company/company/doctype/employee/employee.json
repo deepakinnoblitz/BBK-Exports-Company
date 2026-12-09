@@ -40,6 +40,7 @@
   "skill_level",
   "production_type",
   "line_order",
+  "line_status",
   "shift",
   "weekly_off",
   "bus_travel_route",
@@ -144,10 +145,10 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
-   "options": "Active\nInactive"
+   "options": "Active\nInactive\nLeft"
   },
   {
-   "depends_on": "eval:doc.status == 'Inactive'",
+   "depends_on": "eval:doc.status == 'Inactive' || doc.status == 'Left'",
    "fieldname": "date_of_leaving",
    "fieldtype": "Date",
    "label": "Date of Leaving (DOL)"
@@ -375,6 +376,12 @@
    "fieldtype": "Link",
    "label": "Line Order",
    "options": "Line Order"
+  },
+  {
+   "fieldname": "line_status",
+   "fieldtype": "Link",
+   "label": "Line Status",
+   "options": "Line Status"
   },
   {
    "fieldname": "shift",

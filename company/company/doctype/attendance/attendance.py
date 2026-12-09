@@ -172,11 +172,11 @@ class Attendance(Document):
         in_time = _to_time_str(self.in_time)
         out_time = _to_time_str(self.out_time)
 
-        # No time → Absent (unless Holiday or Compensatory Off)
+        # No time → Absent (unless Holiday, Compensatory Off, or Missing)
         if not in_time and not out_time:
             if self.leave_type:
                 self.status = "On Leave"
-            elif self.status in ["Holiday", "Compensatory Off"]:
+            elif self.status in ["Holiday", "Compensatory Off", "Missing"]:
                 pass
             else:
                 self.status = "Absent"
