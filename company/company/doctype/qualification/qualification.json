@@ -1,8 +1,9 @@
 {
  "actions": [],
+ "allow_import": 1,
  "allow_rename": 1,
  "autoname": "field:qualification",
- "creation": "2026-09-16 17:00:00.000000",
+ "creation": "2026-09-16 17:00:00",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -21,7 +22,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-16 17:00:00.000000",
+ "modified": "2026-12-10 12:09:46.328992",
  "modified_by": "Administrator",
  "module": "Company",
  "name": "Qualification",
