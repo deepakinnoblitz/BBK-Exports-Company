@@ -137,8 +137,13 @@ class SmartOfficeClient:
         return normalized
 
     def _format_date(self, dt_val) -> str:
-        if isinstance(dt_val, str):
-            return dt_val.strip()
-        if isinstance(dt_val, datetime):
-            return format_datetime(dt_val, "yyyy-MM-dd HH:mm:ss")
-        return str(dt_val)
+        # SmartOffice WebAPI rejects HH:mm:ss and expects YYYY-MM-DD
+        if hasattr(dt_val, "strftime"):
+            return dt_val.strftime("%Y-%m-%d")
+        text = str(dt_val or "").strip()
+        if not text:
+            return ""
+        try:
+            return get_datetime(text).strftime("%Y-%m-%d")
+        except Exception:
+            return text.split(" ")[0]
