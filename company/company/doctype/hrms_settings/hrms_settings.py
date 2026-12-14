@@ -194,6 +194,10 @@ class HRMSSettings(Document):
 			if val is not None and str(val).strip() != "" and flt(val) < 1:
 				frappe.throw(_("{0} must be 1 or greater and cannot be 0.").format(label))
 
+		north_indian_ot = getattr(self, "north_indian_ot_rate", None)
+		if north_indian_ot is not None and str(north_indian_ot).strip() != "" and flt(north_indian_ot) <= 0:
+			frappe.throw(_("North Indian Worker OT Fixed Rate must be greater than 0."))
+
 		raw_other_rules = getattr(self, "other_overtime_rules", None)
 		if raw_other_rules:
 			try:
@@ -202,11 +206,16 @@ class HRMSSettings(Document):
 				rules = None
 			if isinstance(rules, list):
 				for rule in rules:
-					if isinstance(rule, dict) and rule.get("calculation_type") != "fixed":
-						mult = rule.get("multiplier")
-						if mult is None or str(mult).strip() == "" or flt(mult) < 1:
-							emp_type = rule.get("employee_type") or _("Other Employee")
-							frappe.throw(_("{0} OT Multiplier must be 1 or greater and cannot be 0.").format(emp_type))
+					if isinstance(rule, dict):
+						emp_type = rule.get("employee_type") or _("Other Employee")
+						if rule.get("calculation_type") == "fixed":
+							fixed_rate = rule.get("fixed_rate")
+							if fixed_rate is None or str(fixed_rate).strip() == "" or flt(fixed_rate) <= 0:
+								frappe.throw(_("{0} Fixed Rate per Hour must be greater than 0.").format(emp_type))
+						else:
+							mult = rule.get("multiplier")
+							if mult is None or str(mult).strip() == "" or flt(mult) < 1:
+								frappe.throw(_("{0} OT Multiplier must be 1 or greater and cannot be 0.").format(emp_type))
 
 	def _validate_company_name(self):
 		if self.company_name is None:

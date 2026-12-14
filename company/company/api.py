@@ -3201,6 +3201,9 @@ def get_expense_income_summary(filter_type=None, from_date=None, to_date=None):
 
 @frappe.whitelist()
 def get_expense_tracker_summary(filter_type="", from_date="", to_date="", expense_type=""):
+    if not frappe.has_permission("Expense Tracker", "read"):
+        frappe.throw(frappe._("Not permitted to view Company Expenses."), frappe.PermissionError)
+
     filters = []
 
     if expense_type and expense_type != "All":
