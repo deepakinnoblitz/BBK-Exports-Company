@@ -1324,6 +1324,27 @@ def build_salary_slip_settings_snapshot(settings, emp_type, data_dict):
         "base_gross_pay": flt(data_dict.get("base_gross_pay", 0.0)),
         "base_total_deduction": flt(data_dict.get("base_total_deduction", 0.0)),
     }
+    if "actual_present_days" in data_dict or "days_breakdown" in data_dict:
+        snapshot["attendance_snapshot"] = {
+            "actual_present_days": flt(data_dict.get("actual_present_days", 0.0)),
+            "physical_attendance_days": flt(data_dict.get("physical_attendance_days", 0.0)),
+            "absent_days": flt(data_dict.get("absent_days", 0.0)),
+            "no_of_paid_leave": flt(data_dict.get("no_of_paid_leave", 0.0)),
+            "unpaid_leave_days": flt(data_dict.get("unpaid_leave_days", 0.0)),
+            "no_of_leave": flt(data_dict.get("no_of_leave", 0.0)),
+            "lop_days": flt(data_dict.get("lop_days", 0.0)),
+            "half_day_count": flt(data_dict.get("half_day_count", 0.0)),
+            "no_of_comp_off": flt(data_dict.get("no_of_comp_off", 0.0)),
+            "holiday_count": flt(data_dict.get("holiday_count", 0.0)),
+            "holiday_working_days": flt(data_dict.get("holiday_working_days", 0.0)),
+            "non_working_count": flt(data_dict.get("non_working_count", 0.0)),
+            "days_breakdown": data_dict.get("days_breakdown") or [],
+            "leave_balances": data_dict.get("leave_balances"),
+            "cl_cycle_period": data_dict.get("cl_cycle_period") or "",
+            "cl_allocated": flt(data_dict.get("cl_allocated", 0.0)),
+            "cl_taken": flt(data_dict.get("cl_taken", 0.0)),
+            "cl_balance": flt(data_dict.get("cl_balance", 0.0)),
+        }
     return json.dumps(snapshot)
 
 
@@ -3775,13 +3796,16 @@ def get_salary_slip_with_details(name):
     else:
         lop_days = unpaid_leave_days
 
-    # Preserve saved doc snapshot if present (especially when edited via Is Edited flag)
+    # Preserve saved doc / snapshot attendance counts for all already-generated Salary Slips
     is_edited = bool(cint(getattr(doc, "is_edited", 0)))
+    att_snap = (saved_snapshot.get("attendance_snapshot") or {}) if saved_snapshot else {}
     saved_lop_days = getattr(doc, "lop_days", None)
     if is_edited and saved_lop_days is not None and saved_lop_days != "":
         lop_days = flt(saved_lop_days)
     elif saved_lop_days is not None and saved_lop_days != "" and flt(saved_lop_days) > 0:
         lop_days = flt(saved_lop_days)
+    elif "lop_days" in att_snap and att_snap["lop_days"] is not None:
+        lop_days = flt(att_snap["lop_days"])
     elif lop_days == 0 and flt(getattr(doc, "unpaid_leave_days", 0)) > 0:
         lop_days = flt(doc.unpaid_leave_days)
     elif lop_days == 0 and flt(getattr(doc, "no_of_leave", 0)) > 0:
@@ -3791,25 +3815,39 @@ def get_salary_slip_with_details(name):
         val = getattr(doc, field_name, None)
         if is_edited and val is not None and val != "":
             return flt(val)
+        if field_name in att_snap and att_snap[field_name] is not None:
+            return flt(att_snap[field_name])
+        if val is not None and val != "":
+            return flt(val)
         return calc_val
 
-    res["days_breakdown"] = days_breakdown
+    res["days_breakdown"] = att_snap.get("days_breakdown") if att_snap.get("days_breakdown") else days_breakdown
     res["leave_calc_source"] = leave_calc_source
-    res["absent_days"] = _saved_or_calc("absent_days", total_absent_days)
+    if is_edited and getattr(doc, "absent_days", None) is not None and getattr(doc, "absent_days", None) != "":
+        res["absent_days"] = flt(doc.absent_days)
+    elif "absent_days" in att_snap and att_snap["absent_days"] is not None:
+        res["absent_days"] = flt(att_snap["absent_days"])
+    elif flt(getattr(doc, "absent_days", 0)) > 0:
+        res["absent_days"] = flt(doc.absent_days)
+    elif flt(lop_days) > 0:
+        res["absent_days"] = flt(lop_days)
+    else:
+        res["absent_days"] = total_absent_days
     res["no_of_paid_leave"] = _saved_or_calc("no_of_paid_leave", paid_leave_days)
-    res["no_of_comp_off"] = comp_off_days
+    res["no_of_comp_off"] = _saved_or_calc("no_of_comp_off", comp_off_days)
     res["no_of_leave"] = _saved_or_calc("no_of_leave", getattr(doc, "no_of_leave", None) if (getattr(doc, "no_of_leave", None) is not None and flt(getattr(doc, "no_of_leave", 0)) > 0) else unpaid_leave_days)
     res["unpaid_leave_days"] = _saved_or_calc("unpaid_leave_days", getattr(doc, "unpaid_leave_days", None) if (getattr(doc, "unpaid_leave_days", None) is not None and flt(getattr(doc, "unpaid_leave_days", 0)) > 0) else unpaid_leave_days)
     res["lop_days"] = lop_days
     res["holiday_count"] = _saved_or_calc("holiday_count", len(holiday_dates))
-    res["non_working_count"] = len(non_working_dates)
+    res["non_working_count"] = flt(att_snap["non_working_count"]) if ("non_working_count" in att_snap and att_snap["non_working_count"] is not None) else len(non_working_dates)
     res["holidays_details"] = holidays_details
     res["non_working_days_details"] = non_working_days_details
     res["holiday_working_days"] = _saved_or_calc("holiday_working_days", len(working_dates) if holiday_list else (total_days - len(holiday_dates)))
     res["actual_present_days"] = _saved_or_calc("actual_present_days", present_days)
     res["physical_attendance_days"] = _saved_or_calc("physical_attendance_days", physical_attendance_days)
+    res["half_day_count"] = _saved_or_calc("half_day_count", flt(getattr(doc, "half_day_count", 0.0)))
 
-    # Attach dynamic or stored leave balances
+    # Attach frozen or dynamic leave balances
     leave_details_raw = getattr(doc, "leave_details", None)
     leave_balances = []
     if leave_details_raw:
@@ -3818,7 +3856,13 @@ def get_salary_slip_with_details(name):
         except Exception:
             leave_balances = []
 
-    if doc.employee and doc.pay_period_start and doc.pay_period_end:
+    if att_snap.get("leave_balances") is not None:
+        leave_balances = att_snap.get("leave_balances") or []
+        res["cl_cycle_period"] = att_snap.get("cl_cycle_period") or getattr(doc, "cl_cycle_period", "")
+        res["cl_allocated"] = flt(att_snap.get("cl_allocated", 0))
+        res["cl_taken"] = flt(att_snap.get("cl_taken", 0))
+        res["cl_balance"] = flt(att_snap.get("cl_balance", 0))
+    elif doc.employee and doc.pay_period_start and doc.pay_period_end:
         leave_info = get_employee_leave_balances(doc.employee, doc.pay_period_start, doc.pay_period_end)
         leave_balances = leave_info["balances"]
         res["cl_cycle_period"] = leave_info.get("cl_cycle_period") or getattr(doc, "cl_cycle_period", "")
@@ -3915,6 +3959,8 @@ def generate_salary_slips_from_employee(year=None, month=None, employees=None, s
                 "no_of_comp_off": data.get("no_of_comp_off", 0.0),
                 "total_days_in_period": data["total_days_in_period"],
                 "holiday_count": data["holiday_count"],
+                "holiday_working_days": data.get("holiday_working_days", 0.0),
+                "absent_days": data.get("absent_days", 0.0),
                 "actual_present_days": data["actual_present_days"],
                 "physical_attendance_days": data["physical_attendance_days"],
                 "unpaid_leave_days": data["unpaid_leave_days"],
