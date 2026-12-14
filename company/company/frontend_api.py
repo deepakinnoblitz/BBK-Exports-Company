@@ -524,6 +524,9 @@ def get_expense_tracker_stats(start_date=None, end_date=None):
     Get dashboard stats for Expense Tracker.
     Calculates total income, total expense and balance based on the period.
     """
+    if not frappe.has_permission("Expense Tracker", "read"):
+        frappe.throw(frappe._("Not permitted to view Company Expenses."), frappe.PermissionError)
+
     filters = {}
     if start_date and end_date:
         filters["date_time"] = ["between", [start_date, end_date]]
