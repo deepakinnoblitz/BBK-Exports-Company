@@ -1280,13 +1280,14 @@ def get_hr_dashboard_data(start_date=None, end_date=None):
                 AND e.status = 'Active'
             """, (target_start, target_end))[0][0] or 0
 
-        today_absent = max(0, active_emp_count - today_present - today_missing)
+        today_present_total = today_present + today_missing
+        today_absent = max(0, active_emp_count - today_present_total)
 
-        data["today_present"] = today_present
+        data["today_present"] = today_present_total
         data["today_missing"] = today_missing
         data["missing_attendance"] = today_missing
         data["today_absent"] = today_absent
-        data["present_today"] = today_present
+        data["present_today"] = today_present_total
     except Exception:
         data["total_active_employees"] = 0
         data["total_employees"] = 0
@@ -3150,6 +3151,7 @@ def get_weekly_present_absent_data(filter_type=None, from_date=None, to_date=Non
         num_days = 400
         end_date = start_date + timedelta(days=399)
 
+    today_date = frappe.utils.getdate(frappe.utils.nowdate())
     for i in range(num_days):
         curr_date = start_date + timedelta(days=i)
         curr_date_str = curr_date.strftime('%Y-%m-%d')
@@ -3162,6 +3164,9 @@ def get_weekly_present_absent_data(filter_type=None, from_date=None, to_date=Non
         present_count = present_counts_map.get(curr_date_str, 0)
         half_day_count = half_day_counts_map.get(curr_date_str, 0)
         missing_count = missing_counts_map.get(curr_date_str, 0)
+        if curr_date == today_date:
+            present_count += missing_count
+            missing_count = 0
         absent_count = max(0, total_active_employees - present_count - half_day_count - missing_count)
         
         result.append({
