@@ -210,6 +210,8 @@ class Attendance(Document):
                     "min_hours_for_half_day",
                     "half_day_working_hours",
                     "half_day_cutoff_time",
+                    "exclude_lunch_for_half_day",
+                    "exclude_break_for_half_day",
                 ],
                 as_dict=True
             )
@@ -293,23 +295,25 @@ class Attendance(Document):
         else:
             net_working_minutes = total_minutes
 
-        reg_hours = net_working_minutes // 60
-        reg_minutes = net_working_minutes % 60
-        self.working_hours_display = f"{reg_hours}:{reg_minutes:02d}"
-        self.working_hours_decimal = round(net_working_minutes / 60, 2)
+        excl_lunch_hd = bool(shift_doc and frappe.utils.cint(shift_doc.get("exclude_lunch_for_half_day")))
+        excl_break_hd = bool(shift_doc and frappe.utils.cint(shift_doc.get("exclude_break_for_half_day")))
+        hd_break_minutes = (0 if excl_lunch_hd else lunch_minutes) + (0 if excl_break_hd else break_minutes)
+        if total_minutes > hd_break_minutes:
+            hd_net_minutes = total_minutes - hd_break_minutes
+        else:
+            hd_net_minutes = total_minutes
 
         # ------------------------------
         # 5️⃣ AUTO STATUS BASED ON HALF DAY THRESHOLD
-        #------------------------------
+        # ------------------------------
+        display_minutes = net_working_minutes
         # Only auto-set if user did NOT pick a leave type
         if not self.leave_type:
             min_hd_hours = float(shift_doc.get("min_hours_for_half_day") or 0) if shift_doc else 0.0
             min_hd_minutes = int(min_hd_hours * 60)
             hd_type = (shift_doc.get("half_day_threshold_type") or "By Working Hours") if shift_doc else "By Working Hours"
 
-            if min_hd_minutes > 0 and net_working_minutes < min_hd_minutes:
-                self.status = "Absent"
-            elif hd_type == "By Timing" and shift_doc and shift_doc.get("half_day_cutoff_time"):
+            if hd_type == "By Timing" and shift_doc and shift_doc.get("half_day_cutoff_time"):
                 cutoff_str = _to_time_str(shift_doc.half_day_cutoff_time)
                 cutoff_dt = datetime.strptime(cutoff_str, fmt)
                 if shift_doc.get("start_time"):
@@ -317,19 +321,41 @@ class Attendance(Document):
                     if cutoff_dt < s_start_tmp:
                         cutoff_dt += timedelta(days=1)
                 if end <= cutoff_dt or start >= cutoff_dt:
-                    self.status = "Half Day"
+                    display_minutes = hd_net_minutes
+                    if min_hd_minutes > 0 and hd_net_minutes < min_hd_minutes:
+                        self.status = "Absent"
+                    else:
+                        self.status = "Half Day"
                 else:
-                    self.status = "Present"
+                    display_minutes = net_working_minutes
+                    if min_hd_minutes > 0 and net_working_minutes < min_hd_minutes:
+                        self.status = "Absent"
+                    else:
+                        self.status = "Present"
             else:
                 max_hd_hours = float(shift_doc.get("half_day_working_hours") or 4.0) if shift_doc else 4.0
                 if max_hd_hours <= 0:
                     max_hd_hours = 4.0
                 max_hd_minutes = int(max_hd_hours * 60)
-                if net_working_minutes < max_hd_minutes:
-                    self.status = "Half Day"
+                if net_working_minutes >= max_hd_minutes:
+                    display_minutes = net_working_minutes
+                    if min_hd_minutes > 0 and net_working_minutes < min_hd_minutes:
+                        self.status = "Absent"
+                    else:
+                        self.status = "Present"
                 else:
-                    self.status = "Present"
-        # If leave type is selected AND user set status to Half Day → allow it
+                    display_minutes = hd_net_minutes
+                    if min_hd_minutes > 0 and hd_net_minutes < min_hd_minutes:
+                        self.status = "Absent"
+                    else:
+                        self.status = "Half Day"
+        elif self.status == "Half Day":
+            display_minutes = hd_net_minutes
+
+        reg_hours = display_minutes // 60
+        reg_minutes = display_minutes % 60
+        self.working_hours_display = f"{reg_hours}:{reg_minutes:02d}"
+        self.working_hours_decimal = round(display_minutes / 60, 2)
 
         # ------------------------------
         # 6️⃣ OVERTIME CALCULATION (OFFICIAL & UNOFFICIAL)

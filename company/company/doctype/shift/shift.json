@@ -19,6 +19,8 @@
   "min_hours_for_half_day",
   "half_day_working_hours",
   "half_day_cutoff_time",
+  "exclude_lunch_for_half_day",
+  "exclude_break_for_half_day",
   "description"
  ],
  "fields": [
@@ -105,6 +107,18 @@
    "fieldname": "half_day_cutoff_time",
    "fieldtype": "Time",
    "label": "Half Day Cutoff Time"
+  },
+  {
+   "default": "0",
+   "fieldname": "exclude_lunch_for_half_day",
+   "fieldtype": "Check",
+   "label": "Exclude Lunch for Half Day"
+  },
+  {
+   "default": "0",
+   "fieldname": "exclude_break_for_half_day",
+   "fieldtype": "Check",
+   "label": "Exclude Break for Half Day"
   },
   {
    "fieldname": "description",
