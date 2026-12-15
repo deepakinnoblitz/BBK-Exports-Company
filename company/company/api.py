@@ -3835,6 +3835,7 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
     bank_account_by_ref = {}
     bank_account_by_acct = {}
     bank_account_by_name = {}
+    bank_create_errors = {}
 
     all_bank_items = list(bank_accounts)
     for r in rows:
@@ -3859,8 +3860,7 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
                 ba_doc_name = frappe.db.get_value("Bank Account", {"account_number": acct_no}, "name")
                 if not ba_doc_name and frappe.db.exists("Bank Account", acct_no):
                     ba_doc_name = acct_no
-
-            if not ba_doc_name and acct_name:
+            elif acct_name:
                 ba_doc_name = frappe.db.get_value("Bank Account", {"bank_account_name": acct_name}, "name")
 
             if not ba_doc_name and acct_no:
@@ -3876,9 +3876,16 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
                         if not b_branch:
                             b_branch = str(ifsc_res["data"].get("branch") or "").strip()
 
+                candidate_name = acct_name or f"Salary Account - {acct_no}"
+                if frappe.db.exists("Bank Account", {"bank_account_name": candidate_name}):
+                    if ref_no and not frappe.db.exists("Bank Account", {"bank_account_name": f"{candidate_name} ({ref_no})"}):
+                        candidate_name = f"{candidate_name} ({ref_no})"
+                    else:
+                        candidate_name = f"{candidate_name} ({acct_no})"
+
                 ba_doc = frappe.new_doc("Bank Account")
                 ba_doc.account_number = acct_no
-                ba_doc.bank_account_name = acct_name or f"Salary Account - {acct_no}"
+                ba_doc.bank_account_name = candidate_name
                 if b_bank_name:
                     ba_doc.bank_name = b_bank_name
                 if b_branch:
@@ -3918,10 +3925,15 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
                     bank_account_by_ref[ref_no.lower()] = ba_doc_name
                 if acct_no:
                     bank_account_by_acct[acct_no.lower()] = ba_doc_name
-                if acct_name:
+                elif acct_name:
                     bank_account_by_name[acct_name.lower()] = ba_doc_name
         except Exception as e:
             frappe.db.rollback()
+            err_msg = str(e).strip() or "Failed to create Bank Account"
+            if ref_no:
+                bank_create_errors[ref_no.lower()] = err_msg
+            if acct_no:
+                bank_create_errors[acct_no.lower()] = err_msg
             print("Error resolving/creating bank account:", e)
 
     # =========================================================================
@@ -4147,37 +4159,38 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
             if has_bank_input:
                 if ref_lookup in bank_account_by_ref:
                     resolved_ba = bank_account_by_ref[ref_lookup]
-                elif emp_acct_no and emp_acct_no.lower() in bank_account_by_acct:
-                    resolved_ba = bank_account_by_acct[emp_acct_no.lower()]
-                elif b_acct_name and b_acct_name.lower() in bank_account_by_name:
-                    resolved_ba = bank_account_by_name[b_acct_name.lower()]
-                elif raw_ba:
-                    if frappe.db.exists("Bank Account", raw_ba):
-                        resolved_ba = raw_ba
-                    elif raw_ba.lower() in bank_account_by_acct:
-                        resolved_ba = bank_account_by_acct[raw_ba.lower()]
-                    elif raw_ba.lower() in bank_account_by_name:
-                        resolved_ba = bank_account_by_name[raw_ba.lower()]
+                elif emp_acct_no:
+                    if emp_acct_no.lower() in bank_account_by_acct:
+                        resolved_ba = bank_account_by_acct[emp_acct_no.lower()]
                     else:
-                        found_by_acct = frappe.db.get_value("Bank Account", {"account_number": raw_ba}, "name")
+                        found_by_acct = frappe.db.get_value("Bank Account", {"account_number": emp_acct_no}, "name")
+                        if not found_by_acct and frappe.db.exists("Bank Account", emp_acct_no):
+                            found_by_acct = emp_acct_no
                         if found_by_acct:
                             resolved_ba = found_by_acct
+                else:
+                    if b_acct_name and b_acct_name.lower() in bank_account_by_name:
+                        resolved_ba = bank_account_by_name[b_acct_name.lower()]
+                    elif raw_ba:
+                        if frappe.db.exists("Bank Account", raw_ba):
+                            resolved_ba = raw_ba
+                        elif raw_ba.lower() in bank_account_by_acct:
+                            resolved_ba = bank_account_by_acct[raw_ba.lower()]
+                        elif raw_ba.lower() in bank_account_by_name:
+                            resolved_ba = bank_account_by_name[raw_ba.lower()]
                         else:
-                            found_by_name = frappe.db.get_value("Bank Account", {"bank_account_name": raw_ba}, "name")
-                            if found_by_name:
-                                resolved_ba = found_by_name
+                            found_by_acct = frappe.db.get_value("Bank Account", {"account_number": raw_ba}, "name")
+                            if found_by_acct:
+                                resolved_ba = found_by_acct
+                            else:
+                                found_by_name = frappe.db.get_value("Bank Account", {"bank_account_name": raw_ba}, "name")
+                                if found_by_name:
+                                    resolved_ba = found_by_name
 
-                if not resolved_ba and emp_acct_no:
-                    found_by_acct = frappe.db.get_value("Bank Account", {"account_number": emp_acct_no}, "name")
-                    if not found_by_acct and frappe.db.exists("Bank Account", emp_acct_no):
-                        found_by_acct = emp_acct_no
-                    if found_by_acct:
-                        resolved_ba = found_by_acct
-
-                if not resolved_ba and b_acct_name:
-                    found_by_name = frappe.db.get_value("Bank Account", {"bank_account_name": b_acct_name}, "name")
-                    if found_by_name:
-                        resolved_ba = found_by_name
+                    if not resolved_ba and b_acct_name:
+                        found_by_name = frappe.db.get_value("Bank Account", {"bank_account_name": b_acct_name}, "name")
+                        if found_by_name:
+                            resolved_ba = found_by_name
 
                 if not resolved_ba:
                     bank_label = (
@@ -4187,7 +4200,18 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
                         or raw_ba
                         or "specified in sheet"
                     )
-                    errors.append(f"Row {row_num} ({emp_doc_name or emp_name}): Bank Account '{bank_label}' not found in master Bank Account List")
+                    create_err = (
+                        bank_create_errors.get(ref_lookup)
+                        or (emp_acct_no and bank_create_errors.get(emp_acct_no.lower()))
+                    )
+                    if create_err:
+                        errors.append(
+                            f"Row {row_num} ({emp_doc_name or emp_name}): Bank Account '{bank_label}' creation failed: {create_err}"
+                        )
+                    else:
+                        errors.append(
+                            f"Row {row_num} ({emp_doc_name or emp_name}): Bank Account '{bank_label}' not found in master Bank Account List"
+                        )
                     continue
                 else:
                     doc.bank_account = resolved_ba
