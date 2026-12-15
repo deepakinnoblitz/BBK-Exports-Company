@@ -1361,6 +1361,99 @@ def get_hr_dashboard_data(start_date=None, end_date=None):
     except Exception:
         data["pending_requests_list"] = []
 
+    # 10. Continuous Absent (> 2 Days from Today, Without Leave Application)
+    try:
+        from datetime import timedelta
+        ref_date = frappe.utils.getdate(frappe.utils.nowdate())
+        lookback_days = 45
+        lookback_start = ref_date - timedelta(days=lookback_days)
+
+        holiday_rows = frappe.db.sql("""
+            SELECT DISTINCT holiday_date
+            FROM `tabHolidays`
+            WHERE holiday_date BETWEEN %s AND %s
+            AND is_working_day = 0
+        """, (lookback_start, ref_date), as_dict=True)
+        holiday_dates = {frappe.utils.getdate(r.holiday_date) for r in holiday_rows if r.holiday_date}
+
+        active_emps = frappe.get_all(
+            "Employee",
+            filters={"status": "Active"},
+            fields=["name", "employee_id", "employee_name", "department", "date_of_joining"],
+        )
+
+        att_rows = frappe.db.sql("""
+            SELECT employee, attendance_date
+            FROM `tabAttendance`
+            WHERE attendance_date BETWEEN %s AND %s
+            AND docstatus != 2
+            AND status IN ('Present', 'Half Day', 'Missing', 'Compensatory Off', 'Work From Home', 'On Duty')
+        """, (lookback_start, ref_date), as_dict=True)
+        present_dates_by_emp = {}
+        for r in att_rows:
+            if r.employee and r.attendance_date:
+                present_dates_by_emp.setdefault(r.employee, set()).add(frappe.utils.getdate(r.attendance_date))
+
+        leave_rows = frappe.db.sql("""
+            SELECT employee, from_date, to_date
+            FROM `tabLeave Application`
+            WHERE docstatus != 2
+            AND IFNULL(workflow_state, '') != 'Rejected'
+            AND from_date <= %s
+            AND to_date >= %s
+        """, (ref_date, lookback_start), as_dict=True)
+        leave_ranges_by_emp = {}
+        for r in leave_rows:
+            if r.employee and r.from_date and r.to_date:
+                leave_ranges_by_emp.setdefault(r.employee, []).append((
+                    frappe.utils.getdate(r.from_date),
+                    frappe.utils.getdate(r.to_date),
+                ))
+
+        consecutive_absent_list = []
+        for emp in active_emps:
+            doj = frappe.utils.getdate(emp.date_of_joining) if emp.date_of_joining else None
+            if doj and doj > ref_date:
+                continue
+            min_date = max(lookback_start, doj) if doj else lookback_start
+            present_dates = present_dates_by_emp.get(emp.name, set())
+            leave_ranges = leave_ranges_by_emp.get(emp.name, [])
+
+            streak = 0
+            absent_from = None
+            curr = ref_date
+            while curr >= min_date:
+                if curr in holiday_dates:
+                    curr -= timedelta(days=1)
+                    continue
+                if curr in present_dates:
+                    break
+                if any(f_dt <= curr <= t_dt for f_dt, t_dt in leave_ranges):
+                    break
+                streak += 1
+                absent_from = curr
+                curr -= timedelta(days=1)
+
+            if streak > 2:
+                consecutive_absent_list.append({
+                    "employee": emp.name,
+                    "employee_id": emp.name,
+                    "employee_name": emp.employee_name or emp.name,
+                    "department": emp.department or "-",
+                    "absent_from": absent_from.strftime("%d-%m-%Y") if absent_from else "",
+                    "days_count": streak,
+                    "consecutive_absent_days": f"{streak} Days",
+                })
+
+        consecutive_absent_list.sort(
+            key=lambda x: (-x["days_count"], (x["employee_name"] or "").lower())
+        )
+        data["consecutive_absent_count"] = len(consecutive_absent_list)
+        data["consecutive_absent_list"] = consecutive_absent_list
+    except Exception:
+        data["consecutive_absent_count"] = 0
+        data["consecutive_absent_list"] = []
+
     return data
 
 
