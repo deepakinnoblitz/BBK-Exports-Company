@@ -333,7 +333,22 @@ def get_shift_metadata(shift_id):
 	data = frappe.db.get_value(
 		"Shift",
 		shift_id,
-		["shift_name", "start_time", "end_time", "lunch_hours", "break_hours", "allow_overtime", "overtime_hours", "min_overtime_minutes"],
+		[
+			"shift_name",
+			"start_time",
+			"end_time",
+			"lunch_hours",
+			"break_hours",
+			"allow_overtime",
+			"overtime_hours",
+			"min_overtime_minutes",
+			"half_day_threshold_type",
+			"min_hours_for_half_day",
+			"half_day_working_hours",
+			"half_day_cutoff_time",
+			"include_lunch_for_half_day",
+			"include_break_for_half_day",
+		],
 		as_dict=1
 	)
 	return data or {}
