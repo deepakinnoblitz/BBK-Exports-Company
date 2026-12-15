@@ -188,23 +188,9 @@ class Attendance(Document):
             return
 
 
-        # Only one time → Missing
-        if (in_time and not out_time) or (not in_time and out_time):
-            if self.leave_type:
-                self.status = "On Leave"
-            elif self.status in ["Holiday", "Compensatory Off"]:
-                pass
-            else:
-                self.status = "Missing"
-            self.working_hours_display = "0:00"
-            self.working_hours_decimal = 0
-            self.official_overtime = "0:00"
-            self.unofficial_overtime = "0:00"
-            return
-
         # ------------------------------
-        # 3️⃣ FETCH SHIFT & DURATION SETTINGS
-        #------------------------------
+        # 3️⃣ FETCH SHIFT & CLAMP EARLY CHECK-IN
+        # ------------------------------
         self.populate_shift()
 
         shift_doc = None
@@ -219,10 +205,51 @@ class Attendance(Document):
                     "break_hours",
                     "allow_overtime",
                     "overtime_hours",
-                    "min_overtime_minutes"
+                    "min_overtime_minutes",
+                    "half_day_threshold_type",
+                    "min_hours_for_half_day",
+                    "half_day_working_hours",
+                    "half_day_cutoff_time",
                 ],
                 as_dict=True
             )
+
+        fmt = "%H:%M:%S"
+        if in_time and shift_doc and shift_doc.get("start_time"):
+            s_start_str = _to_time_str(shift_doc.start_time)
+            if s_start_str:
+                s_start_dt = datetime.strptime(s_start_str, fmt)
+                in_dt = datetime.strptime(in_time, fmt)
+                s_end_str = _to_time_str(shift_doc.get("end_time")) if shift_doc.get("end_time") else None
+                if s_end_str:
+                    s_end_dt = datetime.strptime(s_end_str, fmt)
+                    is_overnight = s_end_dt < s_start_dt
+                    if not is_overnight:
+                        out_dt = datetime.strptime(out_time, fmt) if out_time else None
+                        if in_dt < s_start_dt and (not out_dt or out_dt > s_start_dt or out_dt < in_dt):
+                            in_time = s_start_str
+                            self.in_time = s_start_str
+                    else:
+                        if s_end_dt < in_dt < s_start_dt:
+                            in_time = s_start_str
+                            self.in_time = s_start_str
+                elif in_dt < s_start_dt:
+                    in_time = s_start_str
+                    self.in_time = s_start_str
+
+        # Only one time → Missing
+        if (in_time and not out_time) or (not in_time and out_time):
+            if self.leave_type:
+                self.status = "On Leave"
+            elif self.status in ["Holiday", "Compensatory Off"]:
+                pass
+            else:
+                self.status = "Missing"
+            self.working_hours_display = "0:00"
+            self.working_hours_decimal = 0
+            self.official_overtime = "0:00"
+            self.unofficial_overtime = "0:00"
+            return
 
         def _parse_duration_minutes(time_val):
             time_str = _to_time_str(time_val)
@@ -243,7 +270,6 @@ class Attendance(Document):
         # ------------------------------
         # 4️⃣ CALCULATE WORKING HOURS
         #------------------------------
-        fmt = "%H:%M:%S"
         start = datetime.strptime(in_time, fmt)
         end = datetime.strptime(out_time, fmt)
 
@@ -273,14 +299,36 @@ class Attendance(Document):
         self.working_hours_decimal = round(net_working_minutes / 60, 2)
 
         # ------------------------------
-        # 5️⃣ AUTO STATUS BASED ON HOURS
+        # 5️⃣ AUTO STATUS BASED ON HALF DAY THRESHOLD
         #------------------------------
         # Only auto-set if user did NOT pick a leave type
         if not self.leave_type:
-            if net_working_minutes < 4 * 60:
-                self.status = "Half Day"
+            min_hd_hours = float(shift_doc.get("min_hours_for_half_day") or 0) if shift_doc else 0.0
+            min_hd_minutes = int(min_hd_hours * 60)
+            hd_type = (shift_doc.get("half_day_threshold_type") or "By Working Hours") if shift_doc else "By Working Hours"
+
+            if min_hd_minutes > 0 and net_working_minutes < min_hd_minutes:
+                self.status = "Absent"
+            elif hd_type == "By Timing" and shift_doc and shift_doc.get("half_day_cutoff_time"):
+                cutoff_str = _to_time_str(shift_doc.half_day_cutoff_time)
+                cutoff_dt = datetime.strptime(cutoff_str, fmt)
+                if shift_doc.get("start_time"):
+                    s_start_tmp = datetime.strptime(_to_time_str(shift_doc.start_time), fmt)
+                    if cutoff_dt < s_start_tmp:
+                        cutoff_dt += timedelta(days=1)
+                if end <= cutoff_dt or start >= cutoff_dt:
+                    self.status = "Half Day"
+                else:
+                    self.status = "Present"
             else:
-                self.status = "Present"
+                max_hd_hours = float(shift_doc.get("half_day_working_hours") or 4.0) if shift_doc else 4.0
+                if max_hd_hours <= 0:
+                    max_hd_hours = 4.0
+                max_hd_minutes = int(max_hd_hours * 60)
+                if net_working_minutes < max_hd_minutes:
+                    self.status = "Half Day"
+                else:
+                    self.status = "Present"
         # If leave type is selected AND user set status to Half Day → allow it
 
         # ------------------------------
