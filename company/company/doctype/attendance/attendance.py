@@ -210,8 +210,8 @@ class Attendance(Document):
                     "min_hours_for_half_day",
                     "half_day_working_hours",
                     "half_day_cutoff_time",
-                    "exclude_lunch_for_half_day",
-                    "exclude_break_for_half_day",
+                    "include_lunch_for_half_day",
+                    "include_break_for_half_day",
                 ],
                 as_dict=True
             )
@@ -295,9 +295,9 @@ class Attendance(Document):
         else:
             net_working_minutes = total_minutes
 
-        excl_lunch_hd = bool(shift_doc and frappe.utils.cint(shift_doc.get("exclude_lunch_for_half_day")))
-        excl_break_hd = bool(shift_doc and frappe.utils.cint(shift_doc.get("exclude_break_for_half_day")))
-        hd_break_minutes = (0 if excl_lunch_hd else lunch_minutes) + (0 if excl_break_hd else break_minutes)
+        incl_lunch_hd = bool(shift_doc and frappe.utils.cint(shift_doc.get("include_lunch_for_half_day")))
+        incl_break_hd = bool(shift_doc and frappe.utils.cint(shift_doc.get("include_break_for_half_day")))
+        hd_break_minutes = (lunch_minutes if incl_lunch_hd else 0) + (break_minutes if incl_break_hd else 0)
         if total_minutes > hd_break_minutes:
             hd_net_minutes = total_minutes - hd_break_minutes
         else:
