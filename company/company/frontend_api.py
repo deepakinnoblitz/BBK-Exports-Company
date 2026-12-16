@@ -1201,6 +1201,295 @@ def get_populated_permissions(backend_master_role):
     doc.populate_default_permissions()
     return doc.permissions
 
+def _compute_factory_manpower_details(target_start, target_end, line=None, skill=None, employee_type=None):
+    """Compute factory manpower summary, skill-wise and line-wise attendance breakdown."""
+    import re
+
+    def get_line_num(name):
+        m = re.search(r'\d+', str(name or ''))
+        return int(m.group()) if m else 999999
+
+    active_skills = []
+    if frappe.db.table_exists("Skill"):
+        active_skills = frappe.db.sql("""
+            SELECT name, skill_name
+            FROM `tabSkill`
+            WHERE is_active = 1
+            ORDER BY creation ASC
+        """, as_dict=True)
+
+    skill_order = []
+    skill_label_map = {}
+    for sk in active_skills:
+        sk_name = (sk.get("name") or "").strip()
+        if sk_name and sk_name not in skill_label_map:
+            skill_order.append(sk_name)
+            skill_label_map[sk_name] = (sk.get("skill_name") or sk_name).strip()
+
+    # Active lines from Line Order master
+    active_lines_data = []
+    if frappe.db.table_exists("Line Order"):
+        active_lines_data = frappe.db.sql("""
+            SELECT name, line_name
+            FROM `tabLine Order`
+            WHERE status = 'Active'
+            ORDER BY line_name ASC
+        """, as_dict=True)
+
+    active_line_map = {}
+    for al in active_lines_data:
+        raw_n = al["name"]
+        ln = (al.get("line_name") or raw_n).strip()
+        active_line_map[raw_n] = ln
+        active_line_map[ln] = ln
+        m = re.match(r'^Line\s*(\d+)$', ln, re.IGNORECASE)
+        if m:
+            active_line_map[f"L{m.group(1)}"] = ln
+            active_line_map[f"l{m.group(1)}"] = ln
+
+    all_active_canonical_lines = sorted(
+        list(set(active_line_map.values())),
+        key=lambda x: (get_line_num(x), x),
+    )
+
+    target_date_str = str(target_end)
+
+    roster_map = {}
+    if frappe.db.table_exists("Employee Line Roster"):
+        rosters = frappe.db.sql("""
+            SELECT r.employee, r.line_order, r.assignment_type
+            FROM `tabEmployee Line Roster` r
+            WHERE r.status = 'Active'
+              AND r.effective_from <= %(date_str)s
+              AND (r.effective_to IS NULL OR r.effective_to >= %(date_str)s)
+            ORDER BY
+                CASE
+                    WHEN r.assignment_type = 'Override' THEN 1
+                    WHEN r.assignment_type IN ('Face Biometric Change', 'Face Recognition') THEN 2
+                    ELSE 3
+                END ASC,
+                CASE WHEN r.effective_to IS NOT NULL THEN 1 ELSE 2 END ASC,
+                DATEDIFF(COALESCE(r.effective_to, '2099-12-31'), r.effective_from) ASC,
+                r.modified DESC
+        """, {"date_str": target_date_str}, as_dict=True)
+        for r in rosters:
+            if r.employee not in roster_map and r.line_order:
+                roster_map[r.employee] = r.line_order
+
+    history_map = {}
+    if frappe.db.table_exists("Employee Line Roster History"):
+        try:
+            hist_rows = frappe.db.sql("""
+                SELECT h.employee, h.previous_line, h.effective_from
+                FROM `tabEmployee Line Roster History` h
+                LEFT JOIN `tabEmployee Line Roster` r ON r.name = h.roster_id
+                WHERE h.source IN ('DEFAULT_LINE_CHANGE', 'LINE_CHANGE', 'Default Line Change', 'DEFAULT LINE CHANGE', 'Line Change')
+                  AND h.previous_line IS NOT NULL AND h.previous_line != ''
+                  AND h.effective_from > %(date_str)s
+                  AND (r.name IS NULL OR r.status = 'Active' OR r.reason LIKE '%%Overridden by%%')
+                ORDER BY h.effective_from ASC, h.creation ASC
+            """, {"date_str": target_date_str}, as_dict=True)
+            for h in hist_rows:
+                if h.employee not in history_map and h.previous_line:
+                    history_map[h.employee] = h.previous_line
+        except Exception:
+            pass
+
+    def resolve_emp_line(emp_name, default_line):
+        if emp_name in roster_map:
+            raw_line = roster_map[emp_name]
+        elif emp_name in history_map:
+            raw_line = history_map[emp_name]
+        else:
+            raw_line = default_line
+
+        if not raw_line:
+            return None
+        trimmed = str(raw_line).strip()
+        if trimmed.lower() in ('unassigned', 'none', 'null', ''):
+            return None
+
+        canonical = active_line_map.get(trimmed)
+        if not canonical:
+            match_l = re.match(r'^L\s*(\d+)$', trimmed, re.IGNORECASE)
+            if match_l:
+                canonical = active_line_map.get(f"Line {match_l.group(1)}")
+        return canonical
+
+    active_emps = frappe.db.sql("""
+        SELECT name, skill, line_order, employee_type
+        FROM `tabEmployee`
+        WHERE status = 'Active'
+    """, as_dict=True)
+
+    all_employee_types = sorted({
+        (e.get("employee_type") or "").strip()
+        for e in active_emps
+        if (e.get("employee_type") or "").strip()
+    })
+
+    emp_hist_skill = {}
+    if frappe.db.table_exists("Employee Skill History"):
+        hist_rows = frappe.db.sql("""
+            SELECT employee, to_skill
+            FROM `tabEmployee Skill History`
+            WHERE changed_at <= %s AND IFNULL(to_skill, '') != ''
+            ORDER BY changed_at ASC
+        """, (f"{target_end} 23:59:59",), as_dict=True)
+        for h in hist_rows:
+            emp_id = h.get("employee")
+            to_sk = (h.get("to_skill") or "").strip()
+            if emp_id and to_sk:
+                emp_hist_skill[emp_id] = to_sk
+
+    if str(target_start) == str(target_end):
+        present_rows = frappe.db.sql("""
+            SELECT DISTINCT a.employee
+            FROM `tabAttendance` a
+            INNER JOIN `tabEmployee` e ON a.employee = e.name
+            WHERE a.attendance_date = %s
+              AND a.status IN ('Present', 'Half Day', 'Missing')
+              AND a.docstatus != 2
+              AND e.status = 'Active'
+        """, (str(target_start),), as_dict=True)
+    else:
+        present_rows = frappe.db.sql("""
+            SELECT DISTINCT a.employee
+            FROM `tabAttendance` a
+            INNER JOIN `tabEmployee` e ON a.employee = e.name
+            WHERE a.attendance_date BETWEEN %s AND %s
+              AND a.status IN ('Present', 'Half Day', 'Missing')
+              AND a.docstatus != 2
+              AND e.status = 'Active'
+        """, (str(target_start), str(target_end)), as_dict=True)
+
+    present_emp_ids = {r.get("employee") for r in present_rows if r.get("employee")}
+
+    def _parse_multi_filter(raw_val, ignored_vals):
+        if not raw_val:
+            return set()
+        if isinstance(raw_val, (list, tuple, set)):
+            items = raw_val
+        elif isinstance(raw_val, str):
+            trimmed = raw_val.strip()
+            if not trimmed or trimmed.lower() in ignored_vals:
+                return set()
+            if trimmed.startswith("["):
+                try:
+                    parsed = json.loads(trimmed)
+                    items = parsed if isinstance(parsed, list) else [trimmed]
+                except Exception:
+                    items = [p.strip() for p in trimmed.split(",")]
+            else:
+                items = [p.strip() for p in trimmed.split(",")]
+        else:
+            items = [str(raw_val)]
+        return {
+            str(x).strip()
+            for x in items
+            if str(x).strip() and str(x).strip().lower() not in ignored_vals
+        }
+
+    selected_lines = _parse_multi_filter(line, {"all", "all lines"})
+    selected_skills = _parse_multi_filter(skill, {"all", "all skills"})
+    selected_employee_types = _parse_multi_filter(employee_type, {"all", "all types", "all employee types"})
+
+    buckets = {
+        sk_name: {"label": skill_label_map[sk_name], "total": 0, "present": 0, "absent": 0}
+        for sk_name in skill_order
+    }
+    other_bucket = {"total": 0, "present": 0, "absent": 0}
+
+    line_wise_map = {
+        cl: {"line": cl, "total": 0, "present": 0, "absent": 0}
+        for cl in all_active_canonical_lines
+    }
+
+    total_manpower = 0
+    overall_present = 0
+
+    for emp in active_emps:
+        emp_id = emp.get("name")
+        eff_skill = emp_hist_skill.get(emp_id) or (emp.get("skill") or "").strip()
+        eff_line = resolve_emp_line(emp_id, emp.get("line_order"))
+        eff_emp_type = (emp.get("employee_type") or "").strip()
+
+        if selected_lines and eff_line not in selected_lines:
+            continue
+        if selected_skills and eff_skill not in selected_skills and skill_label_map.get(eff_skill) not in selected_skills:
+            continue
+        if selected_employee_types and eff_emp_type not in selected_employee_types:
+            continue
+
+        total_manpower += 1
+        is_present = emp_id in present_emp_ids
+        if is_present:
+            overall_present += 1
+
+        target_bucket = buckets[eff_skill] if eff_skill in buckets else other_bucket
+        target_bucket["total"] += 1
+        if is_present:
+            target_bucket["present"] += 1
+        else:
+            target_bucket["absent"] += 1
+
+        if eff_line and eff_line in line_wise_map:
+            line_wise_map[eff_line]["total"] += 1
+            if is_present:
+                line_wise_map[eff_line]["present"] += 1
+            else:
+                line_wise_map[eff_line]["absent"] += 1
+
+    overall_absent = max(0, total_manpower - overall_present)
+
+    line_wise = [
+        line_wise_map[cl]
+        for cl in all_active_canonical_lines
+        if not selected_lines or cl in selected_lines
+    ]
+
+    classifications = [
+        buckets[sk_name]
+        for sk_name in skill_order
+        if not selected_skills or sk_name in selected_skills or skill_label_map[sk_name] in selected_skills
+    ]
+
+    assigned_manpower = sum(c["total"] for c in classifications)
+    assigned_present = sum(c["present"] for c in classifications)
+    assigned_absent = sum(c["absent"] for c in classifications)
+
+    return {
+        "filter_start_date": str(target_start),
+        "filter_end_date": str(target_end),
+        "total_manpower": total_manpower,
+        "assigned_manpower": assigned_manpower,
+        "overall_present": assigned_present,
+        "overall_absent": assigned_absent,
+        "classifications": classifications,
+        "other": other_bucket,
+        "line_wise": line_wise,
+        "lines": all_active_canonical_lines,
+        "employee_types": all_employee_types,
+    }
+
+
+@frappe.whitelist()
+def get_factory_manpower_details(start_date=None, end_date=None, line=None, skill=None, employee_type=None):
+    """Fetch filtered factory manpower & attendance breakdown by skill and production line."""
+    today = frappe.utils.today()
+    target_start = start_date or today
+    target_end = end_date or target_start
+    if target_start > target_end:
+        target_start, target_end = target_end, target_start
+    return _compute_factory_manpower_details(
+        target_start,
+        target_end,
+        line=line,
+        skill=skill,
+        employee_type=employee_type,
+    )
+
+
 @frappe.whitelist()
 def get_hr_dashboard_data(start_date=None, end_date=None):
     """
@@ -1288,6 +1577,22 @@ def get_hr_dashboard_data(start_date=None, end_date=None):
         data["missing_attendance"] = today_missing
         data["today_absent"] = today_absent
         data["present_today"] = today_present_total
+
+        # 2.1 Overall Factory Manpower Details (Dynamic from Active Skill Master & Line Order)
+        try:
+            data["factory_manpower"] = _compute_factory_manpower_details(target_start, target_end)
+        except Exception:
+            data["factory_manpower"] = {
+                "filter_start_date": str(target_start),
+                "filter_end_date": str(target_end),
+                "total_manpower": active_emp_count,
+                "overall_present": today_present_total,
+                "overall_absent": today_absent,
+                "classifications": [],
+                "other": {"total": 0, "present": 0, "absent": 0},
+                "line_wise": [],
+                "lines": [],
+            }
     except Exception:
         data["total_active_employees"] = 0
         data["total_employees"] = 0
