@@ -4019,6 +4019,7 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
             ("sex", "Gender", ["Male", "Female", "Other"]),
             ("marital_status", "Marital Status", ["Single", "Married", "Other"]),
             ("production_type", "Production Type", ["Production", "Non Production"]),
+            ("weekly_off", "Weekly Off", ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]),
         ]
         resolved_selects = {}
         for field_key, label, allowed in select_validations:
@@ -4111,6 +4112,8 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
 
             if "shift" in resolved_masters:
                 doc.shift = resolved_masters["shift"]
+            if "weekly_off" in resolved_selects:
+                doc.weekly_off = resolved_selects["weekly_off"]
 
             if "bus_travel_route" in resolved_masters:
                 doc.bus_travel_route = resolved_masters["bus_travel_route"]

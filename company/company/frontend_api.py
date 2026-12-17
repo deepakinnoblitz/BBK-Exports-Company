@@ -1490,6 +1490,201 @@ def get_factory_manpower_details(start_date=None, end_date=None, line=None, skil
     )
 
 
+def _parse_hhmm_to_minutes(val):
+    """Parse 'H:MM' / 'HH:MM' / numeric hours string into integer minutes."""
+    if not val:
+        return 0
+    s = str(val).strip()
+    if not s or s in ("0", "0:00", "00:00", "0:00:00"):
+        return 0
+    if ":" in s:
+        parts = s.split(":")
+        try:
+            h = int(parts[0])
+            m = int(parts[1])
+            return max(0, h * 60 + m)
+        except Exception:
+            return 0
+    try:
+        return max(0, int(round(float(s) * 60)))
+    except Exception:
+        return 0
+
+
+def _format_minutes_hhmm(minutes):
+    """Format integer minutes as 'H:MM'."""
+    mins = max(0, int(minutes or 0))
+    return f"{mins // 60}:{mins % 60:02d}"
+
+
+@frappe.whitelist()
+def get_overtime_report(
+    from_date=None,
+    to_date=None,
+    employee=None,
+    employee_type=None,
+    department=None,
+    line_order=None,
+    shift=None,
+    ot_type="all",
+):
+    """Fetch Overtime Report summary (per employee) and detailed attendance OT logs."""
+    today_str = frappe.utils.today()
+    target_from = from_date or str(frappe.utils.get_first_day(today_str))
+    target_to = to_date or today_str
+    if target_from > target_to:
+        target_from, target_to = target_to, target_from
+
+    emp_list = []
+    if employee:
+        if isinstance(employee, (list, tuple)):
+            emp_list = [str(x).strip() for x in employee if str(x).strip()]
+        elif isinstance(employee, str):
+            trimmed = employee.strip()
+            if trimmed.startswith("["):
+                try:
+                    parsed = json.loads(trimmed)
+                    if isinstance(parsed, list):
+                        emp_list = [str(x).strip() for x in parsed if str(x).strip()]
+                except Exception:
+                    emp_list = [p.strip() for p in trimmed.split(",") if p.strip()]
+            elif trimmed:
+                emp_list = [p.strip() for p in trimmed.split(",") if p.strip()]
+
+    conditions = [
+        "a.docstatus != 2",
+        "a.attendance_date BETWEEN %(from_date)s AND %(to_date)s",
+    ]
+    params = {"from_date": target_from, "to_date": target_to}
+
+    if emp_list:
+        conditions.append("a.employee IN %(employees)s")
+        params["employees"] = tuple(emp_list)
+    if employee_type and employee_type != "all":
+        conditions.append("e.employee_type = %(employee_type)s")
+        params["employee_type"] = employee_type
+    if department and department != "all":
+        conditions.append("e.department = %(department)s")
+        params["department"] = department
+    if line_order and line_order != "all":
+        conditions.append("e.line_order = %(line_order)s")
+        params["line_order"] = line_order
+    if shift and shift != "all":
+        conditions.append("a.shift = %(shift)s")
+        params["shift"] = shift
+
+    where_clause = " AND ".join(conditions)
+
+    rows = frappe.db.sql(
+        f"""
+        SELECT
+            a.name,
+            a.attendance_date,
+            a.employee,
+            COALESCE(a.employee_name, e.employee_name, a.employee) AS employee_name,
+            e.employee_type,
+            e.department,
+            e.line_order,
+            a.shift,
+            a.in_time,
+            a.out_time,
+            a.working_hours_display,
+            a.official_overtime,
+            a.unofficial_overtime,
+            a.status
+        FROM `tabAttendance` a
+        LEFT JOIN `tabEmployee` e ON a.employee = e.name
+        WHERE {where_clause}
+        ORDER BY a.attendance_date DESC, a.employee ASC
+        """,
+        params,
+        as_dict=True,
+    )
+
+    ot_mode = (ot_type or "all").strip().lower()
+    detailed_logs = []
+    emp_agg = {}
+    total_official_mins = 0
+    total_extra_mins = 0
+
+    for row in rows:
+        off_mins = _parse_hhmm_to_minutes(row.get("official_overtime"))
+        ext_mins = _parse_hhmm_to_minutes(row.get("unofficial_overtime"))
+
+        if ot_mode == "official" and off_mins <= 0:
+            continue
+        if ot_mode == "extra" and ext_mins <= 0:
+            continue
+        if ot_mode == "all" and off_mins <= 0 and ext_mins <= 0:
+            continue
+
+        total_official_mins += off_mins
+        total_extra_mins += ext_mins
+
+        log_item = {
+            "name": row.get("name"),
+            "attendance_date": str(row.get("attendance_date") or ""),
+            "employee": row.get("employee"),
+            "employee_name": row.get("employee_name") or row.get("employee"),
+            "employee_type": row.get("employee_type") or "",
+            "department": row.get("department") or "",
+            "line_order": row.get("line_order") or "",
+            "shift": row.get("shift") or "",
+            "in_time": str(row.get("in_time") or ""),
+            "out_time": str(row.get("out_time") or ""),
+            "working_hours_display": row.get("working_hours_display") or "0:00",
+            "official_overtime": _format_minutes_hhmm(off_mins),
+            "unofficial_overtime": _format_minutes_hhmm(ext_mins),
+            "official_ot_minutes": off_mins,
+            "extra_ot_minutes": ext_mins,
+            "status": row.get("status") or "",
+        }
+        detailed_logs.append(log_item)
+
+        emp_id = log_item["employee"]
+        if emp_id not in emp_agg:
+            emp_agg[emp_id] = {
+                "employee": emp_id,
+                "employee_name": log_item["employee_name"],
+                "employee_type": log_item["employee_type"],
+                "department": log_item["department"],
+                "line_order": log_item["line_order"],
+                "ot_days": 0,
+                "official_ot_minutes": 0,
+                "extra_ot_minutes": 0,
+            }
+        emp_agg[emp_id]["ot_days"] += 1
+        emp_agg[emp_id]["official_ot_minutes"] += off_mins
+        emp_agg[emp_id]["extra_ot_minutes"] += ext_mins
+
+    employee_summary = []
+    for item in emp_agg.values():
+        employee_summary.append({
+            **item,
+            "official_ot_display": _format_minutes_hhmm(item["official_ot_minutes"]),
+            "extra_ot_display": _format_minutes_hhmm(item["extra_ot_minutes"]),
+        })
+    employee_summary.sort(
+        key=lambda x: (x["extra_ot_minutes"] + x["official_ot_minutes"], x["ot_days"]),
+        reverse=True,
+    )
+
+    return {
+        "from_date": target_from,
+        "to_date": target_to,
+        "summary": {
+            "total_employees_with_ot": len(employee_summary),
+            "ot_records_count": len(detailed_logs),
+            "total_official_ot_minutes": total_official_mins,
+            "total_extra_ot_minutes": total_extra_mins,
+            "total_official_ot_display": _format_minutes_hhmm(total_official_mins),
+            "total_extra_ot_display": _format_minutes_hhmm(total_extra_mins),
+        },
+        "employee_summary": employee_summary,
+        "detailed_logs": detailed_logs,
+    }
+
+
 @frappe.whitelist()
 def get_hr_dashboard_data(start_date=None, end_date=None):
     """
