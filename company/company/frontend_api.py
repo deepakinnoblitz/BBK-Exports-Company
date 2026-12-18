@@ -1526,14 +1526,19 @@ def get_overtime_report(
     department=None,
     line_order=None,
     shift=None,
-    ot_type="all",
+    min_ot=None,
+    max_ot=None,
 ):
     """Fetch Overtime Report summary (per employee) and detailed attendance OT logs."""
-    today_str = frappe.utils.today()
-    target_from = from_date or str(frappe.utils.get_first_day(today_str))
-    target_to = to_date or today_str
+    yesterday_str = frappe.utils.add_days(frappe.utils.today(), -1)
+    target_from = from_date or yesterday_str
+    target_to = to_date or target_from
     if target_from > target_to:
         target_from, target_to = target_to, target_from
+
+    is_system_manager = "System Manager" in frappe.get_roles(frappe.session.user)
+    min_ot_mins = _parse_hhmm_to_minutes(min_ot) if (min_ot and str(min_ot).strip()) else None
+    max_ot_mins = _parse_hhmm_to_minutes(max_ot) if (max_ot and str(max_ot).strip()) else None
 
     emp_list = []
     if employee:
@@ -1601,25 +1606,18 @@ def get_overtime_report(
         as_dict=True,
     )
 
-    ot_mode = (ot_type or "all").strip().lower()
     detailed_logs = []
     emp_agg = {}
-    total_official_mins = 0
-    total_extra_mins = 0
 
     for row in rows:
         off_mins = _parse_hhmm_to_minutes(row.get("official_overtime"))
-        ext_mins = _parse_hhmm_to_minutes(row.get("unofficial_overtime"))
+        ext_mins = _parse_hhmm_to_minutes(row.get("unofficial_overtime")) if is_system_manager else 0
 
-        if ot_mode == "official" and off_mins <= 0:
+        if is_system_manager:
+            if off_mins <= 0 and ext_mins <= 0:
+                continue
+        elif off_mins <= 0:
             continue
-        if ot_mode == "extra" and ext_mins <= 0:
-            continue
-        if ot_mode == "all" and off_mins <= 0 and ext_mins <= 0:
-            continue
-
-        total_official_mins += off_mins
-        total_extra_mins += ext_mins
 
         log_item = {
             "name": row.get("name"),
@@ -1634,7 +1632,7 @@ def get_overtime_report(
             "out_time": str(row.get("out_time") or ""),
             "working_hours_display": row.get("working_hours_display") or "0:00",
             "official_overtime": _format_minutes_hhmm(off_mins),
-            "unofficial_overtime": _format_minutes_hhmm(ext_mins),
+            "unofficial_overtime": _format_minutes_hhmm(ext_mins) if is_system_manager else "0:00",
             "official_ot_minutes": off_mins,
             "extra_ot_minutes": ext_mins,
             "status": row.get("status") or "",
@@ -1658,12 +1656,33 @@ def get_overtime_report(
         emp_agg[emp_id]["extra_ot_minutes"] += ext_mins
 
     employee_summary = []
+    total_official_mins = 0
+    total_extra_mins = 0
+    allowed_emp_ids = set()
+
     for item in emp_agg.values():
+        check_mins = (
+            max(item["official_ot_minutes"], item["extra_ot_minutes"])
+            if is_system_manager
+            else item["official_ot_minutes"]
+        )
+        if min_ot_mins is not None and check_mins < min_ot_mins:
+            continue
+        if max_ot_mins is not None and check_mins > max_ot_mins:
+            continue
+
+        allowed_emp_ids.add(item["employee"])
+        total_official_mins += item["official_ot_minutes"]
+        total_extra_mins += item["extra_ot_minutes"]
         employee_summary.append({
             **item,
             "official_ot_display": _format_minutes_hhmm(item["official_ot_minutes"]),
-            "extra_ot_display": _format_minutes_hhmm(item["extra_ot_minutes"]),
+            "extra_ot_display": _format_minutes_hhmm(item["extra_ot_minutes"]) if is_system_manager else "0:00",
         })
+
+    if min_ot_mins is not None or max_ot_mins is not None:
+        detailed_logs = [l for l in detailed_logs if l["employee"] in allowed_emp_ids]
+
     employee_summary.sort(
         key=lambda x: (x["extra_ot_minutes"] + x["official_ot_minutes"], x["ot_days"]),
         reverse=True,
