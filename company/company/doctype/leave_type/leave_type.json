@@ -9,6 +9,8 @@
   "leave_type_name",
   "is_paid",
   "is_permission",
+  "excess_permission_action",
+  "permission_deduction_component",
   "max_leaves",
   "status",
   "carry_forward",
@@ -46,6 +48,21 @@
    "fieldname": "is_permission",
    "fieldtype": "Check",
    "label": "Is Permission"
+  },
+  {
+   "default": "Hours Deduction",
+   "depends_on": "eval:doc.is_permission && doc.is_paid",
+   "fieldname": "excess_permission_action",
+   "fieldtype": "Select",
+   "label": "Excess Permission Action",
+   "options": "None\nHours Deduction"
+  },
+  {
+   "depends_on": "eval:doc.is_permission && doc.is_paid && doc.excess_permission_action=='Hours Deduction'",
+   "fieldname": "permission_deduction_component",
+   "fieldtype": "Link",
+   "label": "Permission Deduction Component",
+   "options": "Salary Structure Component"
   },
   {
    "fieldname": "max_leaves",

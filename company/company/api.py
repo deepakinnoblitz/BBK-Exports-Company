@@ -3980,7 +3980,6 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
             ("shift", "Shift", "Shift", "shift_name"),
             ("bus_travel_route", "Bus Travel Route", "Bus Travel Route", "route_name"),
             ("skill", "Skill", "Skill", "skill_name"),
-            ("qualification", "Qualification", "Qualification", "qualification"),
             ("user", "User Login Email", "User", "email"),
         ]
         resolved_masters = {}
@@ -4019,6 +4018,7 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
             ("sex", "Gender", ["Male", "Female", "Other"]),
             ("marital_status", "Marital Status", ["Single", "Married", "Other"]),
             ("production_type", "Production Type", ["Production", "Non Production"]),
+            ("weekly_off", "Weekly Off", ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]),
         ]
         resolved_selects = {}
         for field_key, label, allowed in select_validations:
@@ -4082,8 +4082,8 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
             if "marital_status" in resolved_selects:
                 doc.marital_status = resolved_selects["marital_status"]
 
-            if "qualification" in resolved_masters:
-                doc.qualification = resolved_masters["qualification"]
+            if row.get("qualification"):
+                doc.qualification = str(row["qualification"]).strip()
 
             if "aadhar_number" in row and row["aadhar_number"]:
                 doc.aadhar_number = str(row["aadhar_number"]).strip()
@@ -4111,6 +4111,8 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
 
             if "shift" in resolved_masters:
                 doc.shift = resolved_masters["shift"]
+            if "weekly_off" in resolved_selects:
+                doc.weekly_off = resolved_selects["weekly_off"]
 
             if "bus_travel_route" in resolved_masters:
                 doc.bus_travel_route = resolved_masters["bus_travel_route"]

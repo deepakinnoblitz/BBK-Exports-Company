@@ -1101,6 +1101,134 @@ def calculate_lwf(emp, gross_salary, pay_period_start, settings, employee_id=Non
     return emp_contrib, empr_contrib, True
 
 
+def _get_employee_shift_standard_hours(emp, ref_date):
+    """Return net working hours per day from the employee's Shift, defaulting to 8.0."""
+    shift_name = None
+    try:
+        from company.company.shift_roster_api import get_applicable_shift
+        res = get_applicable_shift(emp.name, ref_date)
+        if res and res.get("shift"):
+            shift_name = res["shift"]
+    except Exception:
+        pass
+    if not shift_name:
+        shift_name = emp.get("shift")
+    if not shift_name:
+        return 8.0
+
+    shift_doc = frappe.db.get_value(
+        "Shift",
+        shift_name,
+        ["start_time", "end_time", "lunch_hours", "break_hours"],
+        as_dict=True,
+    )
+    if not shift_doc or not shift_doc.get("start_time") or not shift_doc.get("end_time"):
+        return 8.0
+
+    def _to_td(val):
+        if isinstance(val, timedelta):
+            return val
+        parts = [int(p) for p in str(val).split(":")[:3]]
+        while len(parts) < 3:
+            parts.append(0)
+        return timedelta(hours=parts[0], minutes=parts[1], seconds=parts[2])
+
+    start_td = _to_td(shift_doc.start_time)
+    end_td = _to_td(shift_doc.end_time)
+    if end_td <= start_td:
+        end_td += timedelta(days=1)
+
+    total_hours = (end_td - start_td).total_seconds() / 3600.0
+    break_total = flt(shift_doc.get("lunch_hours") or 0) + flt(shift_doc.get("break_hours") or 0)
+    net_hours = total_hours - break_total if total_hours > break_total else total_hours
+    return net_hours if net_hours > 0 else 8.0
+
+
+def _calculate_permission_excess_deduction(emp, start_date, end_date, gross_pay, month_working_days, leave_calc_source):
+    """
+    Calculate hours-based Deduction component row(s) for excess monthly Permission
+    without modifying lwp_days or payment_days.
+    """
+    if not month_working_days or flt(gross_pay) <= 0:
+        return []
+
+    perm_leave_types = frappe.get_all(
+        "Leave Type",
+        filters={"is_permission": 1, "is_paid": 1},
+        fields=["name", "max_leaves", "excess_permission_action", "permission_deduction_component"],
+    )
+    if not perm_leave_types:
+        return []
+
+    perm_names = [lt.name for lt in perm_leave_types]
+    leave_allocations = frappe.get_all(
+        "Leave Allocation",
+        filters={
+            "employee": emp.name,
+            "leave_type": ["in", perm_names],
+            "docstatus": ["<", 2],
+            "from_date": ["<=", end_date],
+            "to_date": [">=", start_date],
+        },
+        fields=["name", "leave_type", "total_leaves_allocated", "total_leaves_taken"],
+    )
+
+    app_mins_by_type = {}
+    if leave_calc_source != "Via Direct Allocation":
+        perm_apps = frappe.get_all(
+            "Leave Application",
+            filters={
+                "employee": emp.name,
+                "leave_type": ["in", perm_names],
+                "workflow_state": "Approved",
+                "from_date": ["<=", end_date],
+                "to_date": [">=", start_date],
+            },
+            fields=["leave_type", "permission_hours"],
+        )
+        for app in perm_apps:
+            app_mins_by_type[app.leave_type] = app_mins_by_type.get(app.leave_type, 0.0) + flt(app.get("permission_hours") or 0)
+
+    shift_standard_hours = _get_employee_shift_standard_hours(emp, start_date)
+    daily_rate = flt(gross_pay) / flt(month_working_days)
+    hourly_rate = daily_rate / shift_standard_hours
+
+    results = []
+    for lt in perm_leave_types:
+        action = lt.get("excess_permission_action") or "Hours Deduction"
+        if action != "Hours Deduction":
+            continue
+
+        allocs = [a for a in leave_allocations if a.leave_type == lt.name]
+        permitted_mins = sum(flt(a.total_leaves_allocated or 0) for a in allocs) if allocs else flt(lt.get("max_leaves") or 0)
+        alloc_taken_mins = sum(flt(a.total_leaves_taken or 0) for a in allocs)
+        app_taken_mins = app_mins_by_type.get(lt.name, 0.0)
+
+        taken_mins = alloc_taken_mins if leave_calc_source == "Via Direct Allocation" else max(alloc_taken_mins, app_taken_mins)
+        excess_mins = max(0.0, taken_mins - permitted_mins)
+        if excess_mins <= 0:
+            continue
+
+        deduction_amount = excel_round((excess_mins / 60.0) * hourly_rate)
+        if deduction_amount <= 0:
+            continue
+
+        comp_ref = (lt.get("permission_deduction_component") or "").strip()
+        comp_label = "Permission Deduction"
+        if comp_ref:
+            comp_label = frappe.db.get_value("Salary Structure Component", comp_ref, "component_name") or comp_ref
+
+        results.append({
+            "component_name": comp_label,
+            "salary_component": comp_label,
+            "type": "Deduction",
+            "standard_amount": 0.0,
+            "amount": deduction_amount,
+        })
+
+    return results
+
+
 def evaluate_custom_salary_rules(rules_raw, comp_type, emp, emp_type, start_date, end_date, present_days, total_ot_hours, grand_gross_pay, earned_basic_da, canteen_meals_count, prorated_earnings=None):
     """
     Evaluate custom salary component rules configured in HRMS Settings.
@@ -1458,9 +1586,10 @@ def preview_salary_slip(employee, start_date, end_date):
         fields=["from_date", "to_date", "leave_type", "half_day"]
     )
     
-    # Cache Leave Type "is_paid" status
-    leave_types = frappe.get_all("Leave Type", fields=["name", "is_paid"])
+    # Cache Leave Type "is_paid" and "is_permission" status
+    leave_types = frappe.get_all("Leave Type", fields=["name", "is_paid", "is_permission"])
     is_paid_map = {lt.name: flt(lt.is_paid) for lt in leave_types}
+    is_permission_map = {lt.name: cint(lt.is_permission) for lt in leave_types}
 
     # Fetch Direct Leave Allocations if configured
     direct_paid_allocated = 0.0
@@ -1477,6 +1606,8 @@ def preview_salary_slip(employee, start_date, end_date):
             fields=["name", "leave_type", "total_leaves_allocated", "total_leaves_taken"]
         )
         for alloc in leave_allocations:
+            if is_permission_map.get(alloc.leave_type):
+                continue
             taken = flt(alloc.get("total_leaves_taken") or 0)
             if taken > 0:
                 if is_paid_map.get(alloc.leave_type, 1):
@@ -2311,6 +2442,13 @@ def preview_salary_slip(employee, start_date, end_date):
     )
     for cd in custom_deductions:
         prorated_deductions.append(cd)
+
+    # Excess Monthly Permission Hours Deduction (individual Deduction component)
+    permission_deductions = _calculate_permission_excess_deduction(
+        emp, start_date, end_date, gross_pay, month_working_days, leave_calc_source
+    )
+    for pd in permission_deductions:
+        prorated_deductions.append(pd)
 
     # LOP amount for informational and display breakdown purposes
     lop_amount = excel_round(gross_pay * (lop_days / month_working_days)) if month_working_days else 0.0

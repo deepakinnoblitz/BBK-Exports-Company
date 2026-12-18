@@ -217,7 +217,7 @@ def run(count=1000, batch_size=100):
                 pass
     blood_groups = existing_bgs or ["O+", "B+", "A+"]
 
-    qualifications = [q.name for q in frappe.db.get_all("Qualification")] or ["10th Standard", "12th Standard", "B.A", "B.Com", "B.Sc"]
+    qualifications = QUALIFICATIONS or ["10th Standard", "12th Standard", "B.A", "B.Com", "B.Sc"]
 
     # Bus route points
     bus_route_points = ["Ambattur OT", "Thirumullaivoyal", "Avadi Bus Terminus"]
