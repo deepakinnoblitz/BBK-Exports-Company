@@ -1188,6 +1188,7 @@ def check_leave_balance(employee, leave_type, from_date, to_date, permission_hou
         fields=["total_leaves_allocated", "total_leaves_taken"]
     )
 
+    has_allocation = bool(allocations)
     remaining = 0
     if allocations:
         total_allocated = sum(flt(a.total_leaves_allocated) for a in allocations)
@@ -1197,9 +1198,10 @@ def check_leave_balance(employee, leave_type, from_date, to_date, permission_hou
     # --- Permission logic ---
     if is_permission_leave_type(leave_type):
         requested = flt(permission_hours or 0)
-        allowed = (remaining >= requested) if requested > 0 else True
+        allowed = has_allocation
         return {
             "allowed": allowed,
+            "has_allocation": has_allocation,
             "remaining": remaining,
             "requested": requested,
             "unit": "Minutes"
@@ -1213,10 +1215,11 @@ def check_leave_balance(employee, leave_type, from_date, to_date, permission_hou
     if is_half_day:
         leave_days = 0.5
 
-    allowed = remaining >= leave_days
+    allowed = has_allocation and (remaining >= leave_days)
 
     return {
         "allowed": allowed,
+        "has_allocation": has_allocation,
         "remaining": remaining,
         "requested": leave_days,
         "unit": "Days"
@@ -1242,6 +1245,11 @@ def validate_leave_balance(doc, method=None):
         permission_hours=doc.permission_hours,
         half_day=doc.half_day
     )
+
+    if not res.get("has_allocation"):
+        frappe.throw(
+            f"No Leave Allocation found for {doc.employee_name or doc.employee} on {doc.from_date}."
+        )
 
     if not res.get("allowed"):
         frappe.throw(
@@ -1464,13 +1472,6 @@ def update_leave_allocation(doc, method=None):
                 f"No Leave Allocation found for {doc.employee} on {doc.from_date}"
             )
 
-        total_available = sum(max(0.0, flt(a.total_leaves_allocated) - flt(a.total_leaves_taken)) for a in allocations)
-
-        if total_available < to_add:
-            frappe.throw(
-                f"Only {total_available} {unit} available."
-            )
-
         remaining = to_add
         for a in allocations:
             if remaining <= 0:
@@ -1489,6 +1490,7 @@ def update_leave_allocation(doc, method=None):
                 "total_leaves_taken",
                 new_taken
             )
+            a.total_leaves_taken = new_taken
             remaining -= deduct
 
             prev_balance = max(0, alloc_val - new_taken)
@@ -1497,6 +1499,22 @@ def update_leave_allocation(doc, method=None):
                 doc.leave_type,
                 a.from_date,
                 prev_balance
+            )
+
+        if remaining > 0:
+            last_alloc = allocations[-1]
+            new_taken = flt(last_alloc.total_leaves_taken) + remaining
+            frappe.db.set_value(
+                "Leave Allocation",
+                last_alloc.name,
+                "total_leaves_taken",
+                new_taken
+            )
+            sync_future_leave_allocations(
+                doc.employee,
+                doc.leave_type,
+                last_alloc.from_date,
+                0
             )
 
         frappe.db.commit()
