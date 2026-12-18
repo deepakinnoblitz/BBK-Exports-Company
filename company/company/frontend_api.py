@@ -1,4 +1,4 @@
-import re
+import json
 import re
 import frappe
 from frappe.auth import LoginManager
@@ -1563,8 +1563,12 @@ def get_overtime_report(
     params = {"from_date": target_from, "to_date": target_to}
 
     if emp_list:
-        conditions.append("a.employee IN %(employees)s")
-        params["employees"] = tuple(emp_list)
+        emp_placeholders = []
+        for idx, emp_val in enumerate(emp_list):
+            key = f"emp_{idx}"
+            emp_placeholders.append(f"%({key})s")
+            params[key] = emp_val
+        conditions.append(f"a.employee IN ({', '.join(emp_placeholders)})")
     if employee_type and employee_type != "all":
         conditions.append("e.employee_type = %(employee_type)s")
         params["employee_type"] = employee_type
@@ -1608,6 +1612,8 @@ def get_overtime_report(
 
     detailed_logs = []
     emp_agg = {}
+    total_official_mins = 0
+    total_extra_mins = 0
 
     for row in rows:
         off_mins = _parse_hhmm_to_minutes(row.get("official_overtime"))
@@ -1617,6 +1623,12 @@ def get_overtime_report(
             if off_mins <= 0 and ext_mins <= 0:
                 continue
         elif off_mins <= 0:
+            continue
+
+        check_mins = max(off_mins, ext_mins) if is_system_manager else off_mins
+        if min_ot_mins is not None and check_mins < min_ot_mins:
+            continue
+        if max_ot_mins is not None and check_mins > max_ot_mins:
             continue
 
         log_item = {
@@ -1638,6 +1650,8 @@ def get_overtime_report(
             "status": row.get("status") or "",
         }
         detailed_logs.append(log_item)
+        total_official_mins += off_mins
+        total_extra_mins += ext_mins
 
         emp_id = log_item["employee"]
         if emp_id not in emp_agg:
@@ -1655,33 +1669,14 @@ def get_overtime_report(
         emp_agg[emp_id]["official_ot_minutes"] += off_mins
         emp_agg[emp_id]["extra_ot_minutes"] += ext_mins
 
-    employee_summary = []
-    total_official_mins = 0
-    total_extra_mins = 0
-    allowed_emp_ids = set()
-
-    for item in emp_agg.values():
-        check_mins = (
-            max(item["official_ot_minutes"], item["extra_ot_minutes"])
-            if is_system_manager
-            else item["official_ot_minutes"]
-        )
-        if min_ot_mins is not None and check_mins < min_ot_mins:
-            continue
-        if max_ot_mins is not None and check_mins > max_ot_mins:
-            continue
-
-        allowed_emp_ids.add(item["employee"])
-        total_official_mins += item["official_ot_minutes"]
-        total_extra_mins += item["extra_ot_minutes"]
-        employee_summary.append({
+    employee_summary = [
+        {
             **item,
             "official_ot_display": _format_minutes_hhmm(item["official_ot_minutes"]),
             "extra_ot_display": _format_minutes_hhmm(item["extra_ot_minutes"]) if is_system_manager else "0:00",
-        })
-
-    if min_ot_mins is not None or max_ot_mins is not None:
-        detailed_logs = [l for l in detailed_logs if l["employee"] in allowed_emp_ids]
+        }
+        for item in emp_agg.values()
+    ]
 
     employee_summary.sort(
         key=lambda x: (x["extra_ot_minutes"] + x["official_ot_minutes"], x["ot_days"]),
