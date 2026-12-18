@@ -3980,7 +3980,6 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
             ("shift", "Shift", "Shift", "shift_name"),
             ("bus_travel_route", "Bus Travel Route", "Bus Travel Route", "route_name"),
             ("skill", "Skill", "Skill", "skill_name"),
-            ("qualification", "Qualification", "Qualification", "qualification"),
             ("user", "User Login Email", "User", "email"),
         ]
         resolved_masters = {}
@@ -4083,8 +4082,8 @@ def bulk_import_employees(rows, update_existing=False, bank_accounts=None):
             if "marital_status" in resolved_selects:
                 doc.marital_status = resolved_selects["marital_status"]
 
-            if "qualification" in resolved_masters:
-                doc.qualification = resolved_masters["qualification"]
+            if row.get("qualification"):
+                doc.qualification = str(row["qualification"]).strip()
 
             if "aadhar_number" in row and row["aadhar_number"]:
                 doc.aadhar_number = str(row["aadhar_number"]).strip()
