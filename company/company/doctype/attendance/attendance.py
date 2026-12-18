@@ -309,6 +309,7 @@ class Attendance(Document):
         display_minutes = net_working_minutes
         # Only auto-set if user did NOT pick a leave type
         if not self.leave_type:
+            is_perm = bool(frappe.utils.cint(getattr(self, "is_permission", 0)))
             min_hd_hours = float(shift_doc.get("min_hours_for_half_day") or 0) if shift_doc else 0.0
             min_hd_minutes = int(min_hd_hours * 60)
             hd_type = (shift_doc.get("half_day_threshold_type") or "By Working Hours") if shift_doc else "By Working Hours"
@@ -320,7 +321,7 @@ class Attendance(Document):
                     s_start_tmp = datetime.strptime(_to_time_str(shift_doc.start_time), fmt)
                     if cutoff_dt < s_start_tmp:
                         cutoff_dt += timedelta(days=1)
-                if end <= cutoff_dt or start >= cutoff_dt:
+                if (end <= cutoff_dt or start >= cutoff_dt) and not is_perm:
                     display_minutes = hd_net_minutes
                     if min_hd_minutes > 0 and hd_net_minutes < min_hd_minutes:
                         self.status = "Absent"
@@ -337,7 +338,7 @@ class Attendance(Document):
                 if max_hd_hours <= 0:
                     max_hd_hours = 4.0
                 max_hd_minutes = int(max_hd_hours * 60)
-                if net_working_minutes >= max_hd_minutes:
+                if net_working_minutes >= max_hd_minutes or is_perm:
                     display_minutes = net_working_minutes
                     if min_hd_minutes > 0 and net_working_minutes < min_hd_minutes:
                         self.status = "Absent"
