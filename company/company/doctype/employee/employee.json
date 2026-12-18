@@ -349,9 +349,8 @@
   },
   {
    "fieldname": "qualification",
-   "fieldtype": "Link",
-   "label": "Qualification",
-   "options": "Qualification"
+   "fieldtype": "Data",
+   "label": "Qualification"
   },
   {
    "fieldname": "aadhar_number",
