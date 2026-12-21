@@ -13,6 +13,7 @@
         "status",
         "half_day_status",
         "leave_type",
+        "is_permission",
         "column_break_rxsb",
         "in_time",
         "out_time",
@@ -86,6 +87,12 @@
             "fieldtype": "Link",
             "label": "Leave Type",
             "options": "Leave Type"
+        },
+        {
+            "default": "0",
+            "fieldname": "is_permission",
+            "fieldtype": "Check",
+            "label": "Is Permission"
         },
         {
             "depends_on": "eval:doc.status==\"Half Day\";",

@@ -15,6 +15,12 @@
   "allow_overtime",
   "overtime_hours",
   "min_overtime_minutes",
+  "half_day_threshold_type",
+  "min_hours_for_half_day",
+  "half_day_working_hours",
+  "half_day_cutoff_time",
+  "include_lunch_for_half_day",
+  "include_break_for_half_day",
   "description"
  ],
  "fields": [
@@ -75,6 +81,44 @@
    "fieldname": "min_overtime_minutes",
    "fieldtype": "Int",
    "label": "Min Overtime Threshold (Mins)"
+  },
+  {
+   "default": "By Working Hours",
+   "fieldname": "half_day_threshold_type",
+   "fieldtype": "Select",
+   "label": "Half Day Threshold Type",
+   "options": "By Working Hours\nBy Timing"
+  },
+  {
+   "default": "0",
+   "fieldname": "min_hours_for_half_day",
+   "fieldtype": "Float",
+   "label": "Min Hours for Half Day"
+  },
+  {
+   "default": "4",
+   "depends_on": "eval:doc.half_day_threshold_type=='By Working Hours'",
+   "fieldname": "half_day_working_hours",
+   "fieldtype": "Float",
+   "label": "Max Hours for Half Day"
+  },
+  {
+   "depends_on": "eval:doc.half_day_threshold_type=='By Timing'",
+   "fieldname": "half_day_cutoff_time",
+   "fieldtype": "Time",
+   "label": "Half Day Cutoff Time"
+  },
+  {
+   "default": "0",
+   "fieldname": "include_lunch_for_half_day",
+   "fieldtype": "Check",
+   "label": "Include Lunch (Half Day)"
+  },
+  {
+   "default": "0",
+   "fieldname": "include_break_for_half_day",
+   "fieldtype": "Check",
+   "label": "Include Break (Half Day)"
   },
   {
    "fieldname": "description",
