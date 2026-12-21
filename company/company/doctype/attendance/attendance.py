@@ -345,13 +345,17 @@ class Attendance(Document):
                     else:
                         self.status = "Present"
                 else:
-                    display_minutes = hd_net_minutes
-                    if min_hd_minutes > 0 and hd_net_minutes < min_hd_minutes:
+                    display_minutes = net_working_minutes if hd_net_minutes >= max_hd_minutes else hd_net_minutes
+                    if min_hd_minutes > 0 and display_minutes < min_hd_minutes:
                         self.status = "Absent"
                     else:
                         self.status = "Half Day"
         elif self.status == "Half Day":
-            display_minutes = hd_net_minutes
+            max_hd_hours = float(shift_doc.get("half_day_working_hours") or 4.0) if shift_doc else 4.0
+            if max_hd_hours <= 0:
+                max_hd_hours = 4.0
+            max_hd_minutes = int(max_hd_hours * 60)
+            display_minutes = net_working_minutes if hd_net_minutes >= max_hd_minutes else hd_net_minutes
 
         reg_hours = display_minutes // 60
         reg_minutes = display_minutes % 60
@@ -479,3 +483,52 @@ def save_attendance_record(doc):
                 })
         att_doc.insert(ignore_permissions=True)
         return att_doc.as_dict()
+
+
+@frappe.whitelist()
+def recalculate_attendance(from_date, to_date, employee=None, status=None):
+    """Recalculate working hours, status, and overtime for existing Attendance records."""
+    frappe.has_permission("Attendance", "write", throw=True)
+
+    if not from_date or not to_date:
+        frappe.throw("From Date and To Date are required.")
+
+    from_d = frappe.utils.getdate(from_date)
+    to_d = frappe.utils.getdate(to_date)
+    if from_d > to_d:
+        frappe.throw("To Date must be on or after From Date.")
+
+    filters = {
+        "attendance_date": ["between", [str(from_d), str(to_d)]],
+        "docstatus": ["<", 2],
+    }
+    if employee and str(employee).strip():
+        filters["employee"] = str(employee).strip()
+    if status and str(status).strip() and str(status).strip() != "All":
+        filters["status"] = str(status).strip()
+
+    names = frappe.get_all("Attendance", filters=filters, pluck="name")
+    updated = 0
+
+    for name in names:
+        doc = frappe.get_doc("Attendance", name)
+        before = (
+            doc.status,
+            str(doc.in_time or ""),
+            doc.working_hours_display,
+            doc.official_overtime,
+            doc.unofficial_overtime,
+        )
+        doc.save(ignore_permissions=True)
+        after = (
+            doc.status,
+            str(doc.in_time or ""),
+            doc.working_hours_display,
+            doc.official_overtime,
+            doc.unofficial_overtime,
+        )
+        if after != before:
+            updated += 1
+
+    frappe.db.commit()
+    return {"total": len(names), "updated": updated}
