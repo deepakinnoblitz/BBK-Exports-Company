@@ -1138,8 +1138,25 @@ def _get_employee_shift_standard_hours(emp, ref_date):
     if end_td <= start_td:
         end_td += timedelta(days=1)
 
+    def _parse_duration_hours(val):
+        if not val:
+            return 0.0
+        if isinstance(val, timedelta):
+            return max(0.0, val.total_seconds() / 3600.0)
+        s = str(val).strip()
+        if ":" in s:
+            parts = s.split(":")
+            try:
+                h = int(parts[0] or 0)
+                m = int(parts[1] or 0)
+                sec = int(parts[2] or 0) if len(parts) > 2 else 0
+                return max(0.0, h + (m / 60.0) + (sec / 3600.0))
+            except Exception:
+                return 0.0
+        return max(0.0, flt(s))
+
     total_hours = (end_td - start_td).total_seconds() / 3600.0
-    break_total = flt(shift_doc.get("lunch_hours") or 0) + flt(shift_doc.get("break_hours") or 0)
+    break_total = _parse_duration_hours(shift_doc.get("lunch_hours")) + _parse_duration_hours(shift_doc.get("break_hours"))
     net_hours = total_hours - break_total if total_hours > break_total else total_hours
     return net_hours if net_hours > 0 else 8.0
 
