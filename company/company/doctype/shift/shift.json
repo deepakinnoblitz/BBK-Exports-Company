@@ -18,6 +18,7 @@
   "half_day_threshold_type",
   "min_hours_for_half_day",
   "half_day_working_hours",
+  "present_grace_minutes",
   "half_day_cutoff_time",
   "include_lunch_for_half_day",
   "include_break_for_half_day",
@@ -101,6 +102,13 @@
    "fieldname": "half_day_working_hours",
    "fieldtype": "Float",
    "label": "Max Hours for Half Day"
+  },
+  {
+   "default": "10",
+   "depends_on": "eval:doc.half_day_threshold_type=='By Working Hours'",
+   "fieldname": "present_grace_minutes",
+   "fieldtype": "Int",
+   "label": "Present Grace (Minutes)"
   },
   {
    "depends_on": "eval:doc.half_day_threshold_type=='By Timing'",

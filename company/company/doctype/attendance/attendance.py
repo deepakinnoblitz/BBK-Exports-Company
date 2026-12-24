@@ -221,6 +221,7 @@ class Attendance(Document):
                     "half_day_threshold_type",
                     "min_hours_for_half_day",
                     "half_day_working_hours",
+                    "present_grace_minutes",
                     "half_day_cutoff_time",
                     "include_lunch_for_half_day",
                     "include_break_for_half_day",
@@ -350,7 +351,9 @@ class Attendance(Document):
                 if max_hd_hours <= 0:
                     max_hd_hours = 4.0
                 max_hd_minutes = int(max_hd_hours * 60)
-                if net_working_minutes >= max_hd_minutes or is_perm:
+                grace_minutes = max(0, int(shift_doc.get("present_grace_minutes") or 0)) if shift_doc else 0
+                effective_present_minutes = max(min_hd_minutes, max_hd_minutes - grace_minutes)
+                if net_working_minutes >= effective_present_minutes or is_perm:
                     display_minutes = net_working_minutes
                     if min_hd_minutes > 0 and net_working_minutes < min_hd_minutes:
                         self.status = "Absent"
