@@ -1536,7 +1536,10 @@ def get_overtime_report(
     if target_from > target_to:
         target_from, target_to = target_to, target_from
 
-    is_system_manager = "System Manager" in frappe.get_roles(frappe.session.user)
+    is_system_manager = any(
+        r in frappe.get_roles(frappe.session.user)
+        for r in ("System Manager", "HR", "HR Manager", "Administrator")
+    )
     min_ot_mins = _parse_hhmm_to_minutes(min_ot) if (min_ot and str(min_ot).strip()) else None
     max_ot_mins = _parse_hhmm_to_minutes(max_ot) if (max_ot and str(max_ot).strip()) else None
 
@@ -1594,6 +1597,9 @@ def get_overtime_report(
             e.employee_type,
             e.department,
             e.line_order,
+            e.line_status,
+            e.date_of_joining,
+            e.sex AS gender,
             a.shift,
             a.in_time,
             a.out_time,
@@ -1639,6 +1645,9 @@ def get_overtime_report(
             "employee_type": row.get("employee_type") or "",
             "department": row.get("department") or "",
             "line_order": row.get("line_order") or "",
+            "line_status": row.get("line_status") or "",
+            "date_of_joining": str(row.get("date_of_joining") or ""),
+            "gender": row.get("gender") or "",
             "shift": row.get("shift") or "",
             "in_time": str(row.get("in_time") or ""),
             "out_time": str(row.get("out_time") or ""),
@@ -1661,6 +1670,9 @@ def get_overtime_report(
                 "employee_type": log_item["employee_type"],
                 "department": log_item["department"],
                 "line_order": log_item["line_order"],
+                "line_status": log_item["line_status"],
+                "date_of_joining": log_item["date_of_joining"],
+                "gender": log_item["gender"],
                 "ot_days": 0,
                 "official_ot_minutes": 0,
                 "extra_ot_minutes": 0,
