@@ -33,6 +33,18 @@ class Attendance(Document):
 
     def on_trash(self):
         self.clear_biometric_logs_on_delete()
+        self.revert_permission_allocation()
+
+    def revert_permission_allocation(self):
+        """Revert deducted permission minutes from Leave Allocation when Attendance is deleted or unchecked."""
+        alloc_ref = getattr(self, "permission_allocation_ref", None)
+        deducted = frappe.utils.cint(getattr(self, "permission_minutes_deducted", 0))
+        if alloc_ref and deducted > 0 and frappe.db.exists("Leave Allocation", alloc_ref):
+            current_taken = frappe.utils.flt(
+                frappe.db.get_value("Leave Allocation", alloc_ref, "total_leaves_taken") or 0
+            )
+            new_taken = max(0.0, current_taken - deducted)
+            frappe.db.set_value("Leave Allocation", alloc_ref, "total_leaves_taken", new_taken)
 
     def clear_biometric_logs_on_delete(self):
         """Clear Biometric Log rows when biometric-generated Attendance is deleted so re-syncing can recreate it."""
@@ -434,7 +446,15 @@ def save_attendance_record(doc):
     current_user = frappe.session.user or "Administrator"
     user_display_name = Attendance.get_user_display_name(current_user)
 
-    ignored_fields = ["name", "doctype", "attendance_punches", "creation", "modified", "modified_by", "owner", "docstatus", "created_by_name", "modified_by_name"]
+    deduct_perm = bool(frappe.utils.cint(doc.get("deduct_permission_allocation")))
+    deduct_mins = frappe.utils.cint(doc.get("permission_deduct_minutes") or 60)
+
+    ignored_fields = [
+        "name", "doctype", "attendance_punches", "creation", "modified", "modified_by",
+        "owner", "docstatus", "created_by_name", "modified_by_name",
+        "deduct_permission_allocation", "permission_deduct_minutes",
+        "permission_allocation_ref", "permission_minutes_deducted",
+    ]
 
     if name and frappe.db.exists("Attendance", name):
         att_doc = frappe.get_doc("Attendance", name)
@@ -444,6 +464,11 @@ def save_attendance_record(doc):
         att_doc.attendance_source = "Manual"
         att_doc.modified_by = current_user
         att_doc.modified_by_name = user_display_name
+
+        if not frappe.utils.cint(att_doc.is_permission) and getattr(att_doc, "permission_allocation_ref", None):
+            att_doc.revert_permission_allocation()
+            att_doc.permission_allocation_ref = None
+            att_doc.permission_minutes_deducted = 0
 
         # Cleanly rebuild attendance punches
         att_doc.set("attendance_punches", [])
@@ -458,7 +483,6 @@ def save_attendance_record(doc):
                     "biometric_log": p.get("biometric_log") or None
                 })
         att_doc.save(ignore_permissions=True)
-        return att_doc.as_dict()
     else:
         att_doc = frappe.get_doc({
             "doctype": "Attendance",
@@ -482,7 +506,44 @@ def save_attendance_record(doc):
                     "biometric_log": p.get("biometric_log") or None
                 })
         att_doc.insert(ignore_permissions=True)
-        return att_doc.as_dict()
+
+    if frappe.utils.cint(att_doc.is_permission) == 1 and deduct_perm and not getattr(att_doc, "permission_allocation_ref", None):
+        perm_types = frappe.get_all("Leave Type", filters={"is_permission": 1}, pluck="name")
+        if not perm_types:
+            frappe.throw("No Permission Leave Type (Is Permission) is configured.")
+        allocs = frappe.get_all(
+            "Leave Allocation",
+            filters={
+                "employee": att_doc.employee,
+                "leave_type": ["in", perm_types],
+                "status": "Approved",
+                "docstatus": ["<", 2],
+                "from_date": ["<=", att_doc.attendance_date],
+                "to_date": [">=", att_doc.attendance_date],
+            },
+            fields=["name", "total_leaves_taken"],
+            order_by="creation asc",
+            limit=1,
+        )
+        if not allocs:
+            frappe.throw(f"No approved Permission Leave Allocation found for {att_doc.employee} on {att_doc.attendance_date}.")
+
+        alloc = allocs[0]
+        new_taken = frappe.utils.flt(alloc.get("total_leaves_taken") or 0) + deduct_mins
+        frappe.db.set_value("Leave Allocation", alloc["name"], "total_leaves_taken", new_taken)
+        frappe.db.set_value(
+            "Attendance",
+            att_doc.name,
+            {
+                "permission_allocation_ref": alloc["name"],
+                "permission_minutes_deducted": deduct_mins,
+            },
+            update_modified=False,
+        )
+        att_doc.permission_allocation_ref = alloc["name"]
+        att_doc.permission_minutes_deducted = deduct_mins
+
+    return att_doc.as_dict()
 
 
 @frappe.whitelist()
