@@ -6507,3 +6507,100 @@ def get_workforce_dashboard_analytics(date=None, from_date=None, to_date=None, s
             "summary": summary_dict
         }
     }
+
+
+@frappe.whitelist()
+def get_employees_overall_export_data(employee_ids=None, filters=None, or_filters=None, order_by="date_of_joining desc"):
+    """Fetch full Employee records, earnings/deductions maps, and linked Bank Account details for Excel export."""
+    frappe.has_permission("Employee", "read", throw=True)
+
+    parsed_emp_ids = json.loads(employee_ids) if isinstance(employee_ids, str) else (employee_ids or [])
+    parsed_filters = json.loads(filters) if isinstance(filters, str) else (filters or [])
+    parsed_or_filters = json.loads(or_filters) if isinstance(or_filters, str) else (or_filters or [])
+
+    if parsed_emp_ids:
+        parsed_filters = list(parsed_filters) + [["Employee", "name", "in", parsed_emp_ids]]
+
+    employees = frappe.get_list(
+        "Employee",
+        fields=["*"],
+        filters=parsed_filters,
+        or_filters=parsed_or_filters if parsed_or_filters else None,
+        order_by=order_by or "date_of_joining desc",
+        limit_page_length=0,
+    )
+
+    if not employees:
+        return {
+            "employees": [],
+            "earning_components": [],
+            "deduction_components": [],
+            "bank_accounts": [],
+        }
+
+    emp_names = [e.name for e in employees]
+
+    # Fetch all Salary Structure child rows for these employees in one query
+    salary_rows = frappe.db.sql(
+        """
+        SELECT parent, parentfield, component_name, amount
+        FROM `tabSalary Structure`
+        WHERE parent IN %(emp_names)s
+          AND parenttype = 'Employee'
+        ORDER BY idx ASC
+        """,
+        {"emp_names": tuple(emp_names)},
+        as_dict=True,
+    )
+
+    earnings_by_emp = {}
+    deductions_by_emp = {}
+    earning_components = []
+    deduction_components = []
+    seen_earnings = set()
+    seen_deductions = set()
+
+    for row in salary_rows:
+        comp = (row.component_name or "").strip()
+        if not comp:
+            continue
+        amt = frappe.utils.flt(row.amount)
+        if row.parentfield == "earnings":
+            earnings_by_emp.setdefault(row.parent, {})[comp] = amt
+            if comp not in seen_earnings:
+                seen_earnings.add(comp)
+                earning_components.append(comp)
+        elif row.parentfield == "deductions":
+            deductions_by_emp.setdefault(row.parent, {})[comp] = amt
+            if comp not in seen_deductions:
+                seen_deductions.add(comp)
+                deduction_components.append(comp)
+
+    # Fetch linked Bank Accounts
+    bank_account_names = list({e.bank_account for e in employees if e.get("bank_account")})
+    bank_map = {}
+    if bank_account_names:
+        bank_rows = frappe.get_all(
+            "Bank Account",
+            fields=["name", "bank_account_name", "account_number", "account_type", "ifsc_code", "bank_name", "branch"],
+            filters={"name": ["in", bank_account_names]},
+        )
+        bank_map = {b.name: b for b in bank_rows}
+
+    bank_accounts = []
+    for emp in employees:
+        emp["earnings_map"] = earnings_by_emp.get(emp.name, {})
+        emp["deductions_map"] = deductions_by_emp.get(emp.name, {})
+        ba_name = emp.get("bank_account")
+        if ba_name and ba_name in bank_map:
+            ba = dict(bank_map[ba_name])
+            ba["referral_no"] = emp.name
+            ba["employee_name"] = emp.employee_name
+            bank_accounts.append(ba)
+
+    return {
+        "employees": employees,
+        "earning_components": earning_components,
+        "deduction_components": deduction_components,
+        "bank_accounts": bank_accounts,
+    }
