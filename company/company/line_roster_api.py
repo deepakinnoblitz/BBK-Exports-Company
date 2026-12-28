@@ -1585,7 +1585,7 @@ def get_filtered_employee_ids(department=None, shift=None, line_order=None, sear
 
 
 @frappe.whitelist()
-def get_line_report(from_date=None, to_date=None, employee=None, line=None, status=None, department=None):
+def get_line_report(from_date=None, to_date=None, employee=None, line=None, status=None, department=None, designation=None, employee_type=None):
 	"""
 	Returns the Line Report columns and dataset.
 	"""
@@ -1601,7 +1601,9 @@ def get_line_report(from_date=None, to_date=None, employee=None, line=None, stat
 		"employee": employee,
 		"line": line,
 		"status": status,
-		"department": department
+		"department": department,
+		"designation": designation,
+		"employee_type": employee_type,
 	}
 	columns, data = execute(filters)
 	return {

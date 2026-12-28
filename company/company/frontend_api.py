@@ -1525,6 +1525,7 @@ def get_overtime_report(
     employee_type=None,
     department=None,
     line_order=None,
+    designation=None,
     shift=None,
     min_ot=None,
     max_ot=None,
@@ -1543,21 +1544,26 @@ def get_overtime_report(
     min_ot_mins = _parse_hhmm_to_minutes(min_ot) if (min_ot and str(min_ot).strip()) else None
     max_ot_mins = _parse_hhmm_to_minutes(max_ot) if (max_ot and str(max_ot).strip()) else None
 
-    emp_list = []
-    if employee:
-        if isinstance(employee, (list, tuple)):
-            emp_list = [str(x).strip() for x in employee if str(x).strip()]
-        elif isinstance(employee, str):
-            trimmed = employee.strip()
+    def _parse_multi(val):
+        if not val or val == "all":
+            return []
+        if isinstance(val, (list, tuple)):
+            return [str(x).strip() for x in val if x and str(x).strip() != "all"]
+        if isinstance(val, str):
+            trimmed = val.strip()
+            if not trimmed or trimmed == "all":
+                return []
             if trimmed.startswith("["):
                 try:
                     parsed = json.loads(trimmed)
                     if isinstance(parsed, list):
-                        emp_list = [str(x).strip() for x in parsed if str(x).strip()]
+                        return [str(x).strip() for x in parsed if x and str(x).strip() != "all"]
                 except Exception:
-                    emp_list = [p.strip() for p in trimmed.split(",") if p.strip()]
-            elif trimmed:
-                emp_list = [p.strip() for p in trimmed.split(",") if p.strip()]
+                    pass
+            return [p.strip() for p in trimmed.split(",") if p.strip() and p.strip() != "all"]
+        return [str(val)]
+
+    emp_list = _parse_multi(employee)
 
     conditions = [
         "a.docstatus != 2",
@@ -1566,21 +1572,20 @@ def get_overtime_report(
     params = {"from_date": target_from, "to_date": target_to}
 
     if emp_list:
-        emp_placeholders = []
-        for idx, emp_val in enumerate(emp_list):
-            key = f"emp_{idx}"
-            emp_placeholders.append(f"%({key})s")
-            params[key] = emp_val
-        conditions.append(f"a.employee IN ({', '.join(emp_placeholders)})")
-    if employee_type and employee_type != "all":
-        conditions.append("e.employee_type = %(employee_type)s")
-        params["employee_type"] = employee_type
-    if department and department != "all":
-        conditions.append("e.department = %(department)s")
-        params["department"] = department
-    if line_order and line_order != "all":
-        conditions.append("e.line_order = %(line_order)s")
-        params["line_order"] = line_order
+        conditions.append("a.employee IN %(emp_list)s")
+        params["emp_list"] = tuple(emp_list)
+
+    for param_key, col_name, raw_val in (
+        ("employee_types", "e.employee_type", employee_type),
+        ("departments", "e.department", department),
+        ("line_orders", "e.line_order", line_order),
+        ("designations", "e.designation", designation),
+    ):
+        vals = _parse_multi(raw_val)
+        if vals:
+            conditions.append(f"{col_name} IN %({param_key})s")
+            params[param_key] = tuple(vals)
+
     if shift and shift != "all":
         conditions.append("a.shift = %(shift)s")
         params["shift"] = shift
