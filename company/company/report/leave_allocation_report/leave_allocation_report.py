@@ -1,8 +1,31 @@
 # Copyright (c) 2026, Innoblitz and contributors
 # For license information, please see license.txt
 
+import json
 import frappe
 from frappe import _
+
+
+def _parse_multi_filter(val) -> list[str]:
+	if not val or val == "all":
+		return []
+	if isinstance(val, str):
+		s = val.strip()
+		if not s or s == "all":
+			return []
+		if s.startswith("["):
+			try:
+				parsed = json.loads(s)
+				if isinstance(parsed, list):
+					return [str(x).strip() for x in parsed if x and str(x).strip() != "all"]
+			except Exception:
+				pass
+		if "," in s:
+			return [x.strip() for x in s.split(",") if x.strip() and x.strip() != "all"]
+		return [s]
+	if isinstance(val, (list, tuple)):
+		return [str(x).strip() for x in val if x and str(x).strip() != "all"]
+	return [str(val)]
 
 
 def execute(filters: dict | None = None):
@@ -65,6 +88,17 @@ def get_data(filters: dict | None) -> list[dict]:
 			conditions.append("la.leave_type = %(leave_type)s")
 			values["leave_type"] = leave_type
 
+		for filter_key, col_name in (
+			("department", "e.department"),
+			("designation", "e.designation"),
+			("line", "e.line_order"),
+			("employee_type", "e.employee_type"),
+		):
+			vals = _parse_multi_filter(filters.get(filter_key))
+			if vals:
+				conditions.append(f"{col_name} in %({filter_key})s")
+				values[filter_key] = tuple(vals)
+
 		conditions.append("la.docstatus < 2")  # Exclude cancelled
 
 		where_clause = " AND ".join(conditions)
@@ -85,6 +119,7 @@ def get_data(filters: dict | None) -> list[dict]:
 				la.to_date
 			FROM `tabLeave Allocation` la
 			LEFT JOIN `tabLeave Type` lt ON la.leave_type = lt.name
+			LEFT JOIN `tabEmployee` e ON la.employee = e.name
 			{where_clause}
 			ORDER BY la.creation DESC
 		"""

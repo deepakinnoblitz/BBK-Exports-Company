@@ -9,6 +9,28 @@ from frappe import _
 from frappe.utils import getdate, now_datetime, cint, flt
 
 
+def _parse_multi_filter(val) -> list[str]:
+	if not val or val == "all":
+		return []
+	if isinstance(val, str):
+		s = val.strip()
+		if not s or s == "all":
+			return []
+		if s.startswith("["):
+			try:
+				parsed = json.loads(s)
+				if isinstance(parsed, list):
+					return [str(x).strip() for x in parsed if x and str(x).strip() != "all"]
+			except Exception:
+				pass
+		if "," in s:
+			return [x.strip() for x in s.split(",") if x.strip() and x.strip() != "all"]
+		return [s]
+	if isinstance(val, (list, tuple)):
+		return [str(x).strip() for x in val if x and str(x).strip() != "all"]
+	return [str(val)]
+
+
 def execute(filters: dict | None = None):
 	"""Return columns and data for the Shift Report."""
 	columns = get_columns()
@@ -101,10 +123,6 @@ def get_data(filters: dict | None) -> list[dict]:
 		if status_filter in ["all", "", None]:
 			status_filter = None
 
-		dept_filter = filters.get("department")
-		if dept_filter in ["all", "", None]:
-			dept_filter = None
-
 		# 1. Fetch Master Shifts
 		shifts_raw = frappe.get_all(
 			"Shift",
@@ -144,8 +162,15 @@ def get_data(filters: dict | None) -> list[dict]:
 			else:
 				emp_filters["name"] = selected_employee
 
-		if dept_filter:
-			emp_filters["department"] = dept_filter
+		for filter_key, emp_field in (
+			("department", "department"),
+			("designation", "designation"),
+			("line", "line_order"),
+			("employee_type", "employee_type"),
+		):
+			vals = _parse_multi_filter(filters.get(filter_key))
+			if vals:
+				emp_filters[emp_field] = ["in", vals]
 
 		employees = frappe.get_all(
 			"Employee",

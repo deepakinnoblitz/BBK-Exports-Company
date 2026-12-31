@@ -1,3 +1,4 @@
+import hashlib
 from datetime import datetime, timedelta
 import frappe
 from frappe.model.document import Document
@@ -33,6 +34,18 @@ class Attendance(Document):
 
     def on_trash(self):
         self.clear_biometric_logs_on_delete()
+        self.revert_permission_allocation()
+
+    def revert_permission_allocation(self):
+        """Revert deducted permission minutes from Leave Allocation when Attendance is deleted or unchecked."""
+        alloc_ref = getattr(self, "permission_allocation_ref", None)
+        deducted = frappe.utils.cint(getattr(self, "permission_minutes_deducted", 0))
+        if alloc_ref and deducted > 0 and frappe.db.exists("Leave Allocation", alloc_ref):
+            current_taken = frappe.utils.flt(
+                frappe.db.get_value("Leave Allocation", alloc_ref, "total_leaves_taken") or 0
+            )
+            new_taken = max(0.0, current_taken - deducted)
+            frappe.db.set_value("Leave Allocation", alloc_ref, "total_leaves_taken", new_taken)
 
     def clear_biometric_logs_on_delete(self):
         """Clear Biometric Log rows when biometric-generated Attendance is deleted so re-syncing can recreate it."""
@@ -123,21 +136,33 @@ class Attendance(Document):
                 return True
             return False
 
-        # If not manually overridden or times are blank/00:00:00, sync from punches
-        if not self.manual or _is_empty_or_zero(self.in_time):
-            if first_in:
-                self.in_time = _extract_time_str(first_in.punch_time)
-
-        if not self.manual or _is_empty_or_zero(self.out_time):
-            if last_out:
-                self.out_time = _extract_time_str(last_out.punch_time)
-
         if not self.attendance_source:
             sources = [p.source for p in valid_punches if p.source]
             if sources and all(s == "Biometric" for s in sources):
                 self.attendance_source = "Biometric"
             else:
                 self.attendance_source = "Manual"
+
+        ignore_biometric_out = False
+        if not self.manual and self.attendance_source == "Biometric" and first_in and last_out:
+            try:
+                first_in_dt = frappe.utils.get_datetime(first_in.punch_time)
+                last_out_dt = frappe.utils.get_datetime(last_out.punch_time)
+                if 0 <= (last_out_dt - first_in_dt).total_seconds() < 3600:
+                    ignore_biometric_out = True
+            except Exception:
+                pass
+
+        # If not manually overridden or times are blank/00:00:00, sync from punches
+        if not self.manual or _is_empty_or_zero(self.in_time):
+            if first_in:
+                self.in_time = _extract_time_str(first_in.punch_time)
+
+        if ignore_biometric_out:
+            self.out_time = None
+        elif not self.manual or _is_empty_or_zero(self.out_time):
+            if last_out:
+                self.out_time = _extract_time_str(last_out.punch_time)
 
     def calculate_working_hours(self):
 
@@ -147,6 +172,7 @@ class Attendance(Document):
         # If leave type exists AND no in/out time => full leave
         if self.leave_type and (not self.in_time and not self.out_time):
             self.status = "On Leave"
+            self.punching_status = "No Punches"
             self.working_hours_display = "0:00"
             self.working_hours_decimal = 0
             self.official_overtime = "0:00"
@@ -172,11 +198,12 @@ class Attendance(Document):
         in_time = _to_time_str(self.in_time)
         out_time = _to_time_str(self.out_time)
 
-        # No time → Absent (unless Holiday, Compensatory Off, or Missing)
+        # No time → Absent (unless Holiday or Compensatory Off)
         if not in_time and not out_time:
+            self.punching_status = "No Punches"
             if self.leave_type:
                 self.status = "On Leave"
-            elif self.status in ["Holiday", "Compensatory Off", "Missing"]:
+            elif self.status in ["Holiday", "Compensatory Off"]:
                 pass
             else:
                 self.status = "Absent"
@@ -189,7 +216,7 @@ class Attendance(Document):
 
 
         # ------------------------------
-        # 3️⃣ FETCH SHIFT & CLAMP EARLY CHECK-IN
+        # 3️⃣ FETCH SHIFT & EARLY CHECK-IN ADJUSTMENT
         # ------------------------------
         self.populate_shift()
 
@@ -209,44 +236,79 @@ class Attendance(Document):
                     "half_day_threshold_type",
                     "min_hours_for_half_day",
                     "half_day_working_hours",
+                    "present_grace_minutes",
                     "half_day_cutoff_time",
                     "include_lunch_for_half_day",
                     "include_break_for_half_day",
+                    "enable_early_in_adjustment",
+                    "early_in_employee_types",
+                    "early_in_target_time",
+                    "enable_early_in_variation",
+                    "early_in_variation_minutes",
+                    "count_working_hours_from_adjusted_in",
                 ],
                 as_dict=True
             )
 
         fmt = "%H:%M:%S"
-        if in_time and shift_doc and shift_doc.get("start_time"):
-            s_start_str = _to_time_str(shift_doc.start_time)
-            if s_start_str:
-                s_start_dt = datetime.strptime(s_start_str, fmt)
-                in_dt = datetime.strptime(in_time, fmt)
-                s_end_str = _to_time_str(shift_doc.get("end_time")) if shift_doc.get("end_time") else None
-                if s_end_str:
-                    s_end_dt = datetime.strptime(s_end_str, fmt)
-                    is_overnight = s_end_dt < s_start_dt
-                    if not is_overnight:
-                        out_dt = datetime.strptime(out_time, fmt) if out_time else None
-                        if in_dt < s_start_dt and (not out_dt or out_dt > s_start_dt or out_dt < in_dt):
-                            in_time = s_start_str
-                            self.in_time = s_start_str
-                    else:
-                        if s_end_dt < in_dt < s_start_dt:
-                            in_time = s_start_str
-                            self.in_time = s_start_str
-                elif in_dt < s_start_dt:
-                    in_time = s_start_str
-                    self.in_time = s_start_str
+        if in_time and shift_doc:
+            if frappe.utils.cint(shift_doc.get("enable_early_in_adjustment")):
+                emp_type = frappe.db.get_value("Employee", self.employee, "employee_type") if self.employee else ""
+                allowed_raw = shift_doc.get("early_in_employee_types") or ""
+                allowed_types = {
+                    t.strip().lower()
+                    for t in allowed_raw.replace("\n", ",").split(",")
+                    if t.strip()
+                }
+                if (emp_type or "").strip().lower() in allowed_types:
+                    target_str = _to_time_str(shift_doc.get("early_in_target_time")) or "08:15:00"
+                    target_dt = datetime.strptime(target_str, fmt)
+                    in_dt = datetime.strptime(in_time, fmt)
+                    if in_dt < target_dt:
+                        use_var = bool(frappe.utils.cint(shift_doc.get("enable_early_in_variation")))
+                        var_mins = max(0, int(shift_doc.get("early_in_variation_minutes") or 0)) if use_var else 0
+                        if var_mins > 0:
+                            seed = f"{self.employee or ''}:{self.attendance_date or ''}"
+                            digest = int(hashlib.md5(seed.encode("utf-8")).hexdigest()[:8], 16)
+                            offset_secs = digest % (var_mins * 60 + 1)
+                            adj_dt = target_dt + timedelta(seconds=offset_secs)
+                        else:
+                            adj_dt = target_dt
+                        adj_str = adj_dt.strftime(fmt)
+                        self.in_time = adj_str
+                        if frappe.utils.cint(shift_doc.get("count_working_hours_from_adjusted_in", 1)):
+                            in_time = adj_str
+            elif shift_doc.get("start_time"):
+                s_start_str = _to_time_str(shift_doc.start_time)
+                if s_start_str:
+                    s_start_dt = datetime.strptime(s_start_str, fmt)
+                    in_dt = datetime.strptime(in_time, fmt)
+                    s_end_str = _to_time_str(shift_doc.get("end_time")) if shift_doc.get("end_time") else None
+                    if s_end_str:
+                        s_end_dt = datetime.strptime(s_end_str, fmt)
+                        is_overnight = s_end_dt < s_start_dt
+                        if not is_overnight:
+                            out_dt = datetime.strptime(out_time, fmt) if out_time else None
+                            if in_dt < s_start_dt and (not out_dt or out_dt > s_start_dt or out_dt < in_dt):
+                                in_time = s_start_str
+                                self.in_time = s_start_str
+                        else:
+                            if s_end_dt < in_dt < s_start_dt:
+                                in_time = s_start_str
+                                self.in_time = s_start_str
+                    elif in_dt < s_start_dt:
+                        in_time = s_start_str
+                        self.in_time = s_start_str
 
-        # Only one time → Missing
+        # Only one time → Present (OUT/IN Punch Pending) + Punching Status Missing OUT / Missing IN
         if (in_time and not out_time) or (not in_time and out_time):
+            self.punching_status = "Missing OUT" if (in_time and not out_time) else "Missing IN"
             if self.leave_type:
                 self.status = "On Leave"
             elif self.status in ["Holiday", "Compensatory Off"]:
                 pass
             else:
-                self.status = "Missing"
+                self.status = "Present"
             self.working_hours_display = "0:00"
             self.working_hours_decimal = 0
             self.official_overtime = "0:00"
@@ -279,15 +341,41 @@ class Attendance(Document):
         if end < start:
             end += timedelta(days=1)
 
-        total_minutes = int((end - start).total_seconds() / 60)
+        elapsed_seconds = (end - start).total_seconds()
+        total_minutes = int(elapsed_seconds / 60)
 
-        if total_minutes <= 0:
-            self.status = "Missing"
+        # Guard: for non-manual Biometric attendance without longer raw punches, ignore out_time if < 1 hour
+        ignore_short_biometric = False
+        if not self.manual and self.attendance_source == "Biometric" and 0 <= elapsed_seconds < 3600:
+            raw_punches = [p for p in (self.get("attendance_punches") or []) if p.punch_time]
+            if not raw_punches:
+                ignore_short_biometric = True
+            else:
+                raw_punches.sort(key=lambda p: str(p.punch_time))
+                try:
+                    raw_in = frappe.utils.get_datetime(raw_punches[0].punch_time)
+                    raw_out = frappe.utils.get_datetime(raw_punches[-1].punch_time)
+                    if 0 <= (raw_out - raw_in).total_seconds() < 3600:
+                        ignore_short_biometric = True
+                except Exception:
+                    ignore_short_biometric = True
+
+        if total_minutes <= 0 or ignore_short_biometric:
+            self.out_time = None
+            self.punching_status = "Missing OUT"
+            if self.leave_type:
+                self.status = "On Leave"
+            elif self.status in ["Holiday", "Compensatory Off"]:
+                pass
+            else:
+                self.status = "Present"
             self.working_hours_display = "0:00"
             self.working_hours_decimal = 0
             self.official_overtime = "0:00"
             self.unofficial_overtime = "0:00"
             return
+
+        self.punching_status = "Complete"
 
         # Deduct lunch & break hours from elapsed time
         if total_minutes > total_break_minutes:
@@ -317,28 +405,54 @@ class Attendance(Document):
             if hd_type == "By Timing" and shift_doc and shift_doc.get("half_day_cutoff_time"):
                 cutoff_str = _to_time_str(shift_doc.half_day_cutoff_time)
                 cutoff_dt = datetime.strptime(cutoff_str, fmt)
-                if shift_doc.get("start_time"):
-                    s_start_tmp = datetime.strptime(_to_time_str(shift_doc.start_time), fmt)
-                    if cutoff_dt < s_start_tmp:
-                        cutoff_dt += timedelta(days=1)
-                if (end <= cutoff_dt or start >= cutoff_dt) and not is_perm:
-                    display_minutes = hd_net_minutes
-                    if min_hd_minutes > 0 and hd_net_minutes < min_hd_minutes:
-                        self.status = "Absent"
+                s_start_tmp = datetime.strptime(_to_time_str(shift_doc.start_time), fmt) if shift_doc.get("start_time") else start
+                s_end_tmp = datetime.strptime(_to_time_str(shift_doc.end_time), fmt) if shift_doc.get("end_time") else end
+                if cutoff_dt < s_start_tmp:
+                    cutoff_dt += timedelta(days=1)
+                if s_end_tmp < s_start_tmp:
+                    s_end_tmp += timedelta(days=1)
+
+                grace_minutes = max(0, int(shift_doc.get("present_grace_minutes") or 0))
+                max_hd_hours = float(shift_doc.get("half_day_working_hours") or 8.0)
+                effective_present_minutes = max(min_hd_minutes, int(max_hd_hours * 60) - grace_minutes) if max_hd_hours > 0 else 0
+
+                if start <= s_start_tmp and end >= s_end_tmp:
+                    self.status = "Present"
+                    display_minutes = net_working_minutes
+                elif start <= s_start_tmp and cutoff_dt <= end < s_end_tmp:
+                    if is_perm or (grace_minutes > 0 and (end >= s_end_tmp - timedelta(minutes=grace_minutes) or (effective_present_minutes > 0 and net_working_minutes >= effective_present_minutes))):
+                        self.status = "Present"
+                        display_minutes = net_working_minutes
                     else:
                         self.status = "Half Day"
-                else:
-                    display_minutes = net_working_minutes
-                    if min_hd_minutes > 0 and net_working_minutes < min_hd_minutes:
-                        self.status = "Absent"
-                    else:
+                        display_minutes = hd_net_minutes
+                elif start <= s_start_tmp and end < cutoff_dt:
+                    self.status = "Absent"
+                    display_minutes = hd_net_minutes
+                elif s_start_tmp < start <= cutoff_dt and end >= s_end_tmp:
+                    if is_perm or (grace_minutes > 0 and (start <= s_start_tmp + timedelta(minutes=grace_minutes) or (effective_present_minutes > 0 and net_working_minutes >= effective_present_minutes))):
                         self.status = "Present"
+                        display_minutes = net_working_minutes
+                    else:
+                        self.status = "Half Day"
+                        display_minutes = hd_net_minutes
+                elif start > s_start_tmp and cutoff_dt <= end < s_end_tmp:
+                    display_minutes = hd_net_minutes
+                    self.status = "Absent" if (min_hd_minutes > 0 and hd_net_minutes < min_hd_minutes) else "Half Day"
+                elif start > cutoff_dt and end >= s_end_tmp:
+                    display_minutes = hd_net_minutes
+                    self.status = "Absent" if (min_hd_minutes > 0 and hd_net_minutes < min_hd_minutes) else "Half Day"
+                else:
+                    self.status = "Absent"
+                    display_minutes = hd_net_minutes
             else:
                 max_hd_hours = float(shift_doc.get("half_day_working_hours") or 4.0) if shift_doc else 4.0
                 if max_hd_hours <= 0:
                     max_hd_hours = 4.0
                 max_hd_minutes = int(max_hd_hours * 60)
-                if net_working_minutes >= max_hd_minutes or is_perm:
+                grace_minutes = max(0, int(shift_doc.get("present_grace_minutes") or 0)) if shift_doc else 0
+                effective_present_minutes = max(min_hd_minutes, max_hd_minutes - grace_minutes)
+                if net_working_minutes >= effective_present_minutes or is_perm:
                     display_minutes = net_working_minutes
                     if min_hd_minutes > 0 and net_working_minutes < min_hd_minutes:
                         self.status = "Absent"
@@ -434,7 +548,15 @@ def save_attendance_record(doc):
     current_user = frappe.session.user or "Administrator"
     user_display_name = Attendance.get_user_display_name(current_user)
 
-    ignored_fields = ["name", "doctype", "attendance_punches", "creation", "modified", "modified_by", "owner", "docstatus", "created_by_name", "modified_by_name"]
+    deduct_perm = bool(frappe.utils.cint(doc.get("deduct_permission_allocation")))
+    deduct_mins = frappe.utils.cint(doc.get("permission_deduct_minutes") or 60)
+
+    ignored_fields = [
+        "name", "doctype", "attendance_punches", "creation", "modified", "modified_by",
+        "owner", "docstatus", "created_by_name", "modified_by_name",
+        "deduct_permission_allocation", "permission_deduct_minutes",
+        "permission_allocation_ref", "permission_minutes_deducted",
+    ]
 
     if name and frappe.db.exists("Attendance", name):
         att_doc = frappe.get_doc("Attendance", name)
@@ -444,6 +566,11 @@ def save_attendance_record(doc):
         att_doc.attendance_source = "Manual"
         att_doc.modified_by = current_user
         att_doc.modified_by_name = user_display_name
+
+        if not frappe.utils.cint(att_doc.is_permission) and getattr(att_doc, "permission_allocation_ref", None):
+            att_doc.revert_permission_allocation()
+            att_doc.permission_allocation_ref = None
+            att_doc.permission_minutes_deducted = 0
 
         # Cleanly rebuild attendance punches
         att_doc.set("attendance_punches", [])
@@ -458,7 +585,6 @@ def save_attendance_record(doc):
                     "biometric_log": p.get("biometric_log") or None
                 })
         att_doc.save(ignore_permissions=True)
-        return att_doc.as_dict()
     else:
         att_doc = frappe.get_doc({
             "doctype": "Attendance",
@@ -482,7 +608,44 @@ def save_attendance_record(doc):
                     "biometric_log": p.get("biometric_log") or None
                 })
         att_doc.insert(ignore_permissions=True)
-        return att_doc.as_dict()
+
+    if frappe.utils.cint(att_doc.is_permission) == 1 and deduct_perm and not getattr(att_doc, "permission_allocation_ref", None):
+        perm_types = frappe.get_all("Leave Type", filters={"is_permission": 1}, pluck="name")
+        if not perm_types:
+            frappe.throw("No Permission Leave Type (Is Permission) is configured.")
+        allocs = frappe.get_all(
+            "Leave Allocation",
+            filters={
+                "employee": att_doc.employee,
+                "leave_type": ["in", perm_types],
+                "status": "Approved",
+                "docstatus": ["<", 2],
+                "from_date": ["<=", att_doc.attendance_date],
+                "to_date": [">=", att_doc.attendance_date],
+            },
+            fields=["name", "total_leaves_taken"],
+            order_by="creation asc",
+            limit=1,
+        )
+        if not allocs:
+            frappe.throw(f"No approved Permission Leave Allocation found for {att_doc.employee} on {att_doc.attendance_date}.")
+
+        alloc = allocs[0]
+        new_taken = frappe.utils.flt(alloc.get("total_leaves_taken") or 0) + deduct_mins
+        frappe.db.set_value("Leave Allocation", alloc["name"], "total_leaves_taken", new_taken)
+        frappe.db.set_value(
+            "Attendance",
+            att_doc.name,
+            {
+                "permission_allocation_ref": alloc["name"],
+                "permission_minutes_deducted": deduct_mins,
+            },
+            update_modified=False,
+        )
+        att_doc.permission_allocation_ref = alloc["name"]
+        att_doc.permission_minutes_deducted = deduct_mins
+
+    return att_doc.as_dict()
 
 
 @frappe.whitelist()

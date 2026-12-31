@@ -491,6 +491,8 @@ def pair_punches(logs):
 
     in_time = None
     out_time = None
+    in_dt = None
+    out_dt = None
 
     if has_explicit_in or has_explicit_out:
         # User/device has explicit direction
@@ -524,12 +526,12 @@ def pair_punches(logs):
     else:
         # All directions are AUTO or unspecified
         count = len(filtered_logs)
-        first_dt = get_datetime(filtered_logs[0].log_datetime)
-        in_time = first_dt.strftime("%H:%M:%S")
+        in_dt = get_datetime(filtered_logs[0].log_datetime)
+        in_time = in_dt.strftime("%H:%M:%S")
 
         if count > 1:
-            last_dt = get_datetime(filtered_logs[-1].log_datetime)
-            out_time = last_dt.strftime("%H:%M:%S")
+            out_dt = get_datetime(filtered_logs[-1].log_datetime)
+            out_time = out_dt.strftime("%H:%M:%S")
 
         for idx, l in enumerate(filtered_logs):
             ptype = "IN" if idx == 0 else "OUT"
@@ -540,6 +542,10 @@ def pair_punches(logs):
                 "serial_number": l.serial_number,
                 "biometric_log": l.name
             })
+
+    # Ignore Out Time if within 1 hour (3600s) of In Time (Biometric only)
+    if in_dt and out_dt and (out_dt - in_dt).total_seconds() < 3600:
+        out_time = None
 
     return in_time, out_time, punches_data
 

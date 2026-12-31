@@ -1525,6 +1525,7 @@ def get_overtime_report(
     employee_type=None,
     department=None,
     line_order=None,
+    designation=None,
     shift=None,
     min_ot=None,
     max_ot=None,
@@ -1536,25 +1537,33 @@ def get_overtime_report(
     if target_from > target_to:
         target_from, target_to = target_to, target_from
 
-    is_system_manager = "System Manager" in frappe.get_roles(frappe.session.user)
+    is_system_manager = any(
+        r in frappe.get_roles(frappe.session.user)
+        for r in ("System Manager", "HR", "HR Manager", "Administrator")
+    )
     min_ot_mins = _parse_hhmm_to_minutes(min_ot) if (min_ot and str(min_ot).strip()) else None
     max_ot_mins = _parse_hhmm_to_minutes(max_ot) if (max_ot and str(max_ot).strip()) else None
 
-    emp_list = []
-    if employee:
-        if isinstance(employee, (list, tuple)):
-            emp_list = [str(x).strip() for x in employee if str(x).strip()]
-        elif isinstance(employee, str):
-            trimmed = employee.strip()
+    def _parse_multi(val):
+        if not val or val == "all":
+            return []
+        if isinstance(val, (list, tuple)):
+            return [str(x).strip() for x in val if x and str(x).strip() != "all"]
+        if isinstance(val, str):
+            trimmed = val.strip()
+            if not trimmed or trimmed == "all":
+                return []
             if trimmed.startswith("["):
                 try:
                     parsed = json.loads(trimmed)
                     if isinstance(parsed, list):
-                        emp_list = [str(x).strip() for x in parsed if str(x).strip()]
+                        return [str(x).strip() for x in parsed if x and str(x).strip() != "all"]
                 except Exception:
-                    emp_list = [p.strip() for p in trimmed.split(",") if p.strip()]
-            elif trimmed:
-                emp_list = [p.strip() for p in trimmed.split(",") if p.strip()]
+                    pass
+            return [p.strip() for p in trimmed.split(",") if p.strip() and p.strip() != "all"]
+        return [str(val)]
+
+    emp_list = _parse_multi(employee)
 
     conditions = [
         "a.docstatus != 2",
@@ -1563,21 +1572,20 @@ def get_overtime_report(
     params = {"from_date": target_from, "to_date": target_to}
 
     if emp_list:
-        emp_placeholders = []
-        for idx, emp_val in enumerate(emp_list):
-            key = f"emp_{idx}"
-            emp_placeholders.append(f"%({key})s")
-            params[key] = emp_val
-        conditions.append(f"a.employee IN ({', '.join(emp_placeholders)})")
-    if employee_type and employee_type != "all":
-        conditions.append("e.employee_type = %(employee_type)s")
-        params["employee_type"] = employee_type
-    if department and department != "all":
-        conditions.append("e.department = %(department)s")
-        params["department"] = department
-    if line_order and line_order != "all":
-        conditions.append("e.line_order = %(line_order)s")
-        params["line_order"] = line_order
+        conditions.append("a.employee IN %(emp_list)s")
+        params["emp_list"] = tuple(emp_list)
+
+    for param_key, col_name, raw_val in (
+        ("employee_types", "e.employee_type", employee_type),
+        ("departments", "e.department", department),
+        ("line_orders", "e.line_order", line_order),
+        ("designations", "e.designation", designation),
+    ):
+        vals = _parse_multi(raw_val)
+        if vals:
+            conditions.append(f"{col_name} IN %({param_key})s")
+            params[param_key] = tuple(vals)
+
     if shift and shift != "all":
         conditions.append("a.shift = %(shift)s")
         params["shift"] = shift
@@ -1594,6 +1602,9 @@ def get_overtime_report(
             e.employee_type,
             e.department,
             e.line_order,
+            e.line_status,
+            e.date_of_joining,
+            e.sex AS gender,
             a.shift,
             a.in_time,
             a.out_time,
@@ -1639,6 +1650,9 @@ def get_overtime_report(
             "employee_type": row.get("employee_type") or "",
             "department": row.get("department") or "",
             "line_order": row.get("line_order") or "",
+            "line_status": row.get("line_status") or "",
+            "date_of_joining": str(row.get("date_of_joining") or ""),
+            "gender": row.get("gender") or "",
             "shift": row.get("shift") or "",
             "in_time": str(row.get("in_time") or ""),
             "out_time": str(row.get("out_time") or ""),
@@ -1661,6 +1675,9 @@ def get_overtime_report(
                 "employee_type": log_item["employee_type"],
                 "department": log_item["department"],
                 "line_order": log_item["line_order"],
+                "line_status": log_item["line_status"],
+                "date_of_joining": log_item["date_of_joining"],
+                "gender": log_item["gender"],
                 "ot_days": 0,
                 "official_ot_minutes": 0,
                 "extra_ot_minutes": 0,
@@ -1745,7 +1762,7 @@ def get_hr_dashboard_data(start_date=None, end_date=None):
                 FROM `tabAttendance` a
                 INNER JOIN `tabEmployee` e ON a.employee = e.name
                 WHERE a.attendance_date = %s
-                AND a.status IN ('Present', 'Half Day')
+                AND a.status IN ('Present', 'Half Day', 'Missing')
                 AND a.docstatus != 2
                 AND e.status = 'Active'
             """, (target_start,))[0][0] or 0
@@ -1754,17 +1771,28 @@ def get_hr_dashboard_data(start_date=None, end_date=None):
                 FROM `tabAttendance` a
                 INNER JOIN `tabEmployee` e ON a.employee = e.name
                 WHERE a.attendance_date = %s
-                AND a.status = 'Missing'
+                AND (a.status = 'Missing' OR a.punching_status IN ('Missing IN', 'Missing OUT'))
                 AND a.docstatus != 2
                 AND e.status = 'Active'
             """, (target_start,))[0][0] or 0
+            punch_counts = frappe.db.sql("""
+                SELECT
+                    SUM(CASE WHEN a.punching_status = 'Complete' THEN 1 ELSE 0 END) AS complete_cnt,
+                    SUM(CASE WHEN a.punching_status = 'Missing IN' THEN 1 ELSE 0 END) AS missing_in_cnt,
+                    SUM(CASE WHEN a.punching_status = 'Missing OUT' THEN 1 ELSE 0 END) AS missing_out_cnt
+                FROM `tabAttendance` a
+                INNER JOIN `tabEmployee` e ON a.employee = e.name
+                WHERE a.attendance_date = %s
+                AND a.docstatus != 2
+                AND e.status = 'Active'
+            """, (target_start,), as_dict=True)[0]
         else:
             today_present = frappe.db.sql("""
                 SELECT COUNT(DISTINCT a.employee)
                 FROM `tabAttendance` a
                 INNER JOIN `tabEmployee` e ON a.employee = e.name
                 WHERE a.attendance_date BETWEEN %s AND %s
-                AND a.status IN ('Present', 'Half Day')
+                AND a.status IN ('Present', 'Half Day', 'Missing')
                 AND a.docstatus != 2
                 AND e.status = 'Active'
             """, (target_start, target_end))[0][0] or 0
@@ -1773,12 +1801,23 @@ def get_hr_dashboard_data(start_date=None, end_date=None):
                 FROM `tabAttendance` a
                 INNER JOIN `tabEmployee` e ON a.employee = e.name
                 WHERE a.attendance_date BETWEEN %s AND %s
-                AND a.status = 'Missing'
+                AND (a.status = 'Missing' OR a.punching_status IN ('Missing IN', 'Missing OUT'))
                 AND a.docstatus != 2
                 AND e.status = 'Active'
             """, (target_start, target_end))[0][0] or 0
+            punch_counts = frappe.db.sql("""
+                SELECT
+                    SUM(CASE WHEN a.punching_status = 'Complete' THEN 1 ELSE 0 END) AS complete_cnt,
+                    SUM(CASE WHEN a.punching_status = 'Missing IN' THEN 1 ELSE 0 END) AS missing_in_cnt,
+                    SUM(CASE WHEN a.punching_status = 'Missing OUT' THEN 1 ELSE 0 END) AS missing_out_cnt
+                FROM `tabAttendance` a
+                INNER JOIN `tabEmployee` e ON a.employee = e.name
+                WHERE a.attendance_date BETWEEN %s AND %s
+                AND a.docstatus != 2
+                AND e.status = 'Active'
+            """, (target_start, target_end), as_dict=True)[0]
 
-        today_present_total = today_present + today_missing
+        today_present_total = today_present
         today_absent = max(0, active_emp_count - today_present_total)
 
         data["today_present"] = today_present_total
@@ -1786,6 +1825,11 @@ def get_hr_dashboard_data(start_date=None, end_date=None):
         data["missing_attendance"] = today_missing
         data["today_absent"] = today_absent
         data["present_today"] = today_present_total
+        data["punching_summary"] = {
+            "complete": int(punch_counts.get("complete_cnt") or 0),
+            "missing_in": int(punch_counts.get("missing_in_cnt") or 0),
+            "missing_out": int(punch_counts.get("missing_out_cnt") or 0),
+        }
 
         # 2.1 Overall Factory Manpower Details (Dynamic from Active Skill Master & Line Order)
         try:
@@ -3321,6 +3365,10 @@ def get_employee_dashboard_data(attendance_range="This Month"):
 
             if is_incomplete and rec_date <= today_date and not data["hide_missing"] and st not in ("On Leave", "Leave"):
                 missing_cnt += 1
+                if st == "Present":
+                    present_cnt += 1
+                elif st == "Half Day":
+                    half_day_cnt += 1
                 continue
 
             if rec_date > today_date:
@@ -6489,4 +6537,101 @@ def get_workforce_dashboard_analytics(date=None, from_date=None, to_date=None, s
             "department_matrix": dept_skill_matrix,
             "summary": summary_dict
         }
+    }
+
+
+@frappe.whitelist()
+def get_employees_overall_export_data(employee_ids=None, filters=None, or_filters=None, order_by="date_of_joining desc"):
+    """Fetch full Employee records, earnings/deductions maps, and linked Bank Account details for Excel export."""
+    frappe.has_permission("Employee", "read", throw=True)
+
+    parsed_emp_ids = json.loads(employee_ids) if isinstance(employee_ids, str) else (employee_ids or [])
+    parsed_filters = json.loads(filters) if isinstance(filters, str) else (filters or [])
+    parsed_or_filters = json.loads(or_filters) if isinstance(or_filters, str) else (or_filters or [])
+
+    if parsed_emp_ids:
+        parsed_filters = list(parsed_filters) + [["Employee", "name", "in", parsed_emp_ids]]
+
+    employees = frappe.get_list(
+        "Employee",
+        fields=["*"],
+        filters=parsed_filters,
+        or_filters=parsed_or_filters if parsed_or_filters else None,
+        order_by=order_by or "date_of_joining desc",
+        limit_page_length=0,
+    )
+
+    if not employees:
+        return {
+            "employees": [],
+            "earning_components": [],
+            "deduction_components": [],
+            "bank_accounts": [],
+        }
+
+    emp_names = [e.name for e in employees]
+
+    # Fetch all Salary Structure child rows for these employees in one query
+    salary_rows = frappe.db.sql(
+        """
+        SELECT parent, parentfield, component_name, amount
+        FROM `tabSalary Structure`
+        WHERE parent IN %(emp_names)s
+          AND parenttype = 'Employee'
+        ORDER BY idx ASC
+        """,
+        {"emp_names": tuple(emp_names)},
+        as_dict=True,
+    )
+
+    earnings_by_emp = {}
+    deductions_by_emp = {}
+    earning_components = []
+    deduction_components = []
+    seen_earnings = set()
+    seen_deductions = set()
+
+    for row in salary_rows:
+        comp = (row.component_name or "").strip()
+        if not comp:
+            continue
+        amt = frappe.utils.flt(row.amount)
+        if row.parentfield == "earnings":
+            earnings_by_emp.setdefault(row.parent, {})[comp] = amt
+            if comp not in seen_earnings:
+                seen_earnings.add(comp)
+                earning_components.append(comp)
+        elif row.parentfield == "deductions":
+            deductions_by_emp.setdefault(row.parent, {})[comp] = amt
+            if comp not in seen_deductions:
+                seen_deductions.add(comp)
+                deduction_components.append(comp)
+
+    # Fetch linked Bank Accounts
+    bank_account_names = list({e.bank_account for e in employees if e.get("bank_account")})
+    bank_map = {}
+    if bank_account_names:
+        bank_rows = frappe.get_all(
+            "Bank Account",
+            fields=["name", "bank_account_name", "account_number", "account_type", "ifsc_code", "bank_name", "branch"],
+            filters={"name": ["in", bank_account_names]},
+        )
+        bank_map = {b.name: b for b in bank_rows}
+
+    bank_accounts = []
+    for emp in employees:
+        emp["earnings_map"] = earnings_by_emp.get(emp.name, {})
+        emp["deductions_map"] = deductions_by_emp.get(emp.name, {})
+        ba_name = emp.get("bank_account")
+        if ba_name and ba_name in bank_map:
+            ba = dict(bank_map[ba_name])
+            ba["referral_no"] = emp.name
+            ba["employee_name"] = emp.employee_name
+            bank_accounts.append(ba)
+
+    return {
+        "employees": employees,
+        "earning_components": earning_components,
+        "deduction_components": deduction_components,
+        "bank_accounts": bank_accounts,
     }
