@@ -141,7 +141,24 @@ function update_times_from_punches(frm) {
         }
     }
 
-    if (last_out) {
+    let isBiometric = frm.doc.attendance_source === "Biometric" || (
+        !frm.doc.attendance_source && valid_punches.every(p => p.source === "Biometric")
+    );
+    let ignoreOutWithinHour = false;
+    if (!frm.doc.manual && isBiometric && first_in && last_out) {
+        let inDt = new Date(String(first_in.punch_time).replace(" ", "T"));
+        let outDt = new Date(String(last_out.punch_time).replace(" ", "T"));
+        if (!isNaN(inDt.getTime()) && !isNaN(outDt.getTime())) {
+            let diffSec = (outDt.getTime() - inDt.getTime()) / 1000;
+            if (diffSec >= 0 && diffSec < 3600) {
+                ignoreOutWithinHour = true;
+            }
+        }
+    }
+
+    if (ignoreOutWithinHour) {
+        frm.set_value("out_time", null);
+    } else if (last_out) {
         let out_t = extractTime(last_out.punch_time);
         if (out_t && (!frm.doc.manual || !frm.doc.out_time || frm.doc.out_time === "00:00:00")) {
             frm.set_value("out_time", out_t);

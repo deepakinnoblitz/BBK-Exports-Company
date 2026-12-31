@@ -1762,7 +1762,7 @@ def get_hr_dashboard_data(start_date=None, end_date=None):
                 FROM `tabAttendance` a
                 INNER JOIN `tabEmployee` e ON a.employee = e.name
                 WHERE a.attendance_date = %s
-                AND a.status IN ('Present', 'Half Day')
+                AND a.status IN ('Present', 'Half Day', 'Missing')
                 AND a.docstatus != 2
                 AND e.status = 'Active'
             """, (target_start,))[0][0] or 0
@@ -1771,17 +1771,28 @@ def get_hr_dashboard_data(start_date=None, end_date=None):
                 FROM `tabAttendance` a
                 INNER JOIN `tabEmployee` e ON a.employee = e.name
                 WHERE a.attendance_date = %s
-                AND a.status = 'Missing'
+                AND (a.status = 'Missing' OR a.punching_status IN ('Missing IN', 'Missing OUT'))
                 AND a.docstatus != 2
                 AND e.status = 'Active'
             """, (target_start,))[0][0] or 0
+            punch_counts = frappe.db.sql("""
+                SELECT
+                    SUM(CASE WHEN a.punching_status = 'Complete' THEN 1 ELSE 0 END) AS complete_cnt,
+                    SUM(CASE WHEN a.punching_status = 'Missing IN' THEN 1 ELSE 0 END) AS missing_in_cnt,
+                    SUM(CASE WHEN a.punching_status = 'Missing OUT' THEN 1 ELSE 0 END) AS missing_out_cnt
+                FROM `tabAttendance` a
+                INNER JOIN `tabEmployee` e ON a.employee = e.name
+                WHERE a.attendance_date = %s
+                AND a.docstatus != 2
+                AND e.status = 'Active'
+            """, (target_start,), as_dict=True)[0]
         else:
             today_present = frappe.db.sql("""
                 SELECT COUNT(DISTINCT a.employee)
                 FROM `tabAttendance` a
                 INNER JOIN `tabEmployee` e ON a.employee = e.name
                 WHERE a.attendance_date BETWEEN %s AND %s
-                AND a.status IN ('Present', 'Half Day')
+                AND a.status IN ('Present', 'Half Day', 'Missing')
                 AND a.docstatus != 2
                 AND e.status = 'Active'
             """, (target_start, target_end))[0][0] or 0
@@ -1790,12 +1801,23 @@ def get_hr_dashboard_data(start_date=None, end_date=None):
                 FROM `tabAttendance` a
                 INNER JOIN `tabEmployee` e ON a.employee = e.name
                 WHERE a.attendance_date BETWEEN %s AND %s
-                AND a.status = 'Missing'
+                AND (a.status = 'Missing' OR a.punching_status IN ('Missing IN', 'Missing OUT'))
                 AND a.docstatus != 2
                 AND e.status = 'Active'
             """, (target_start, target_end))[0][0] or 0
+            punch_counts = frappe.db.sql("""
+                SELECT
+                    SUM(CASE WHEN a.punching_status = 'Complete' THEN 1 ELSE 0 END) AS complete_cnt,
+                    SUM(CASE WHEN a.punching_status = 'Missing IN' THEN 1 ELSE 0 END) AS missing_in_cnt,
+                    SUM(CASE WHEN a.punching_status = 'Missing OUT' THEN 1 ELSE 0 END) AS missing_out_cnt
+                FROM `tabAttendance` a
+                INNER JOIN `tabEmployee` e ON a.employee = e.name
+                WHERE a.attendance_date BETWEEN %s AND %s
+                AND a.docstatus != 2
+                AND e.status = 'Active'
+            """, (target_start, target_end), as_dict=True)[0]
 
-        today_present_total = today_present + today_missing
+        today_present_total = today_present
         today_absent = max(0, active_emp_count - today_present_total)
 
         data["today_present"] = today_present_total
@@ -1803,6 +1825,11 @@ def get_hr_dashboard_data(start_date=None, end_date=None):
         data["missing_attendance"] = today_missing
         data["today_absent"] = today_absent
         data["present_today"] = today_present_total
+        data["punching_summary"] = {
+            "complete": int(punch_counts.get("complete_cnt") or 0),
+            "missing_in": int(punch_counts.get("missing_in_cnt") or 0),
+            "missing_out": int(punch_counts.get("missing_out_cnt") or 0),
+        }
 
         # 2.1 Overall Factory Manpower Details (Dynamic from Active Skill Master & Line Order)
         try:
@@ -3338,6 +3365,10 @@ def get_employee_dashboard_data(attendance_range="This Month"):
 
             if is_incomplete and rec_date <= today_date and not data["hide_missing"] and st not in ("On Leave", "Leave"):
                 missing_cnt += 1
+                if st == "Present":
+                    present_cnt += 1
+                elif st == "Half Day":
+                    half_day_cnt += 1
                 continue
 
             if rec_date > today_date:

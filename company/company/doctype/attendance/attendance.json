@@ -11,6 +11,7 @@
         "employee_id",
         "attendance_date",
         "status",
+        "punching_status",
         "half_day_status",
         "leave_type",
         "is_permission",
@@ -61,6 +62,13 @@
             "label": "Status",
             "options": "\nPresent\nAbsent\nOn Leave\nHoliday\nHalf Day\nCompensatory Off\nMissing",
             "reqd": 1
+        },
+        {
+            "fieldname": "punching_status",
+            "fieldtype": "Select",
+            "in_list_view": 1,
+            "label": "Punching Status",
+            "options": "\nComplete\nMissing IN\nMissing OUT\nNo Punches"
         },
         {
             "fieldname": "in_time",
