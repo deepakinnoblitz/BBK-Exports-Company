@@ -18,9 +18,16 @@
   "half_day_threshold_type",
   "min_hours_for_half_day",
   "half_day_working_hours",
+  "present_grace_minutes",
   "half_day_cutoff_time",
   "include_lunch_for_half_day",
   "include_break_for_half_day",
+  "enable_early_in_adjustment",
+  "early_in_employee_types",
+  "early_in_target_time",
+  "enable_early_in_variation",
+  "early_in_variation_minutes",
+  "count_working_hours_from_adjusted_in",
   "description"
  ],
  "fields": [
@@ -103,6 +110,12 @@
    "label": "Max Hours for Half Day"
   },
   {
+   "default": "10",
+   "fieldname": "present_grace_minutes",
+   "fieldtype": "Int",
+   "label": "Present Grace (Minutes)"
+  },
+  {
    "depends_on": "eval:doc.half_day_threshold_type=='By Timing'",
    "fieldname": "half_day_cutoff_time",
    "fieldtype": "Time",
@@ -119,6 +132,46 @@
    "fieldname": "include_break_for_half_day",
    "fieldtype": "Check",
    "label": "Include Break (Half Day)"
+  },
+  {
+   "default": "0",
+   "fieldname": "enable_early_in_adjustment",
+   "fieldtype": "Check",
+   "label": "Enable Early Punch-In Adjustment"
+  },
+  {
+   "depends_on": "eval:doc.enable_early_in_adjustment",
+   "fieldname": "early_in_employee_types",
+   "fieldtype": "Small Text",
+   "label": "Early In Applicable Employee Types"
+  },
+  {
+   "default": "08:15:00",
+   "depends_on": "eval:doc.enable_early_in_adjustment",
+   "fieldname": "early_in_target_time",
+   "fieldtype": "Time",
+   "label": "Early In Target Time"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.enable_early_in_adjustment",
+   "fieldname": "enable_early_in_variation",
+   "fieldtype": "Check",
+   "label": "Enable Early In Variation"
+  },
+  {
+   "default": "7",
+   "depends_on": "eval:doc.enable_early_in_adjustment",
+   "fieldname": "early_in_variation_minutes",
+   "fieldtype": "Int",
+   "label": "Early In Variation (Minutes)"
+  },
+  {
+   "default": "1",
+   "depends_on": "eval:doc.enable_early_in_adjustment",
+   "fieldname": "count_working_hours_from_adjusted_in",
+   "fieldtype": "Check",
+   "label": "Count Working Hours from Adjusted In Time"
   },
   {
    "fieldname": "description",

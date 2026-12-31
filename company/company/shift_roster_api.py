@@ -1505,7 +1505,7 @@ def get_filtered_employee_ids(department=None, shift=None, line_order=None, sear
 
 
 @frappe.whitelist()
-def get_shift_report(from_date=None, to_date=None, employee=None, shift=None, status=None, department=None):
+def get_shift_report(from_date=None, to_date=None, employee=None, shift=None, status=None, department=None, designation=None, line=None, employee_type=None):
 	"""
 	Returns the Shift Report columns and dataset.
 	"""
@@ -1521,7 +1521,10 @@ def get_shift_report(from_date=None, to_date=None, employee=None, shift=None, st
 		"employee": employee,
 		"shift": shift,
 		"status": status,
-		"department": department
+		"department": department,
+		"designation": designation,
+		"line": line,
+		"employee_type": employee_type,
 	}
 	columns, data = execute(filters)
 	return {

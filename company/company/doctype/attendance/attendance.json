@@ -11,9 +11,12 @@
         "employee_id",
         "attendance_date",
         "status",
+        "punching_status",
         "half_day_status",
         "leave_type",
         "is_permission",
+        "permission_allocation_ref",
+        "permission_minutes_deducted",
         "column_break_rxsb",
         "in_time",
         "out_time",
@@ -61,6 +64,13 @@
             "reqd": 1
         },
         {
+            "fieldname": "punching_status",
+            "fieldtype": "Select",
+            "in_list_view": 1,
+            "label": "Punching Status",
+            "options": "\nComplete\nMissing IN\nMissing OUT\nNo Punches"
+        },
+        {
             "fieldname": "in_time",
             "fieldtype": "Time",
             "in_list_view": 1,
@@ -93,6 +103,22 @@
             "fieldname": "is_permission",
             "fieldtype": "Check",
             "label": "Is Permission"
+        },
+        {
+            "fieldname": "permission_allocation_ref",
+            "fieldtype": "Link",
+            "hidden": 1,
+            "label": "Permission Allocation Ref",
+            "options": "Leave Allocation",
+            "read_only": 1
+        },
+        {
+            "default": "0",
+            "fieldname": "permission_minutes_deducted",
+            "fieldtype": "Int",
+            "hidden": 1,
+            "label": "Permission Minutes Deducted",
+            "read_only": 1
         },
         {
             "depends_on": "eval:doc.status==\"Half Day\";",

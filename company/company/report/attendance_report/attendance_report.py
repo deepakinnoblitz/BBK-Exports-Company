@@ -1,9 +1,32 @@
 # Copyright (c) 2025, deepak and contributors
 # For license information, please see license.txt
 
+import json
 import frappe
 from frappe import _
 from company.company.shift_roster_api import is_security_employee, is_employee_weekly_off
+
+
+def _parse_multi_filter(val) -> list[str]:
+	if not val or val == "all":
+		return []
+	if isinstance(val, str):
+		s = val.strip()
+		if not s or s == "all":
+			return []
+		if s.startswith("["):
+			try:
+				parsed = json.loads(s)
+				if isinstance(parsed, list):
+					return [str(x).strip() for x in parsed if x and str(x).strip() != "all"]
+			except Exception:
+				pass
+		if "," in s:
+			return [x.strip() for x in s.split(",") if x.strip() and x.strip() != "all"]
+		return [s]
+	if isinstance(val, (list, tuple)):
+		return [str(x).strip() for x in val if x and str(x).strip() != "all"]
+	return [str(val)]
 
 
 def execute(filters: dict | None = None):
@@ -75,6 +98,16 @@ def get_data(filters: dict | None) -> list[dict]:
 			else:
 				emp_filters["name"] = selected_employee
 
+		for filter_key, emp_field in (
+			("department", "department"),
+			("designation", "designation"),
+			("line", "line_order"),
+			("employee_type", "employee_type"),
+		):
+			vals = _parse_multi_filter(filters.get(filter_key))
+			if vals:
+				emp_filters[emp_field] = ["in", vals]
+
 		employees = frappe.get_all(
 			"Employee",
 			fields=["name", "employee_name", "date_of_joining", "status", "employee_type", "weekly_off", "shift", "designation", "department"],
@@ -96,7 +129,7 @@ def get_data(filters: dict | None) -> list[dict]:
 		existing_attendance = frappe.get_all(
 			"Attendance",
 			fields=[
-				"attendance_date", "employee", "employee_name", "status",
+				"attendance_date", "employee", "employee_name", "status", "punching_status",
 				"in_time", "out_time", "working_hours_display", "official_overtime",
 				"unofficial_overtime", "manual", "name", "docstatus"
 			],
@@ -222,6 +255,63 @@ def get_data(filters: dict | None) -> list[dict]:
 			if isinstance(curr_date_ptr, str):
 				curr_date_ptr = frappe.utils.getdate(curr_date_ptr)
 		
+		in_op = (filters.get("in_time_op") or "").strip()
+		in_val = filters.get("in_time_val")
+		in_to = filters.get("in_time_to")
+		out_op = (filters.get("out_time_op") or "").strip()
+		out_val = filters.get("out_time_val")
+		out_to = filters.get("out_time_to")
+
+		def _norm_t(v):
+			if not v:
+				return None
+			if hasattr(v, "total_seconds"):
+				sec = int(v.total_seconds())
+				return f"{sec // 3600:02d}:{(sec % 3600) // 60:02d}:{sec % 60:02d}"
+			s = str(v).strip()
+			if not s or s in ("00:00:00", "00:00", "-"):
+				return None
+			parts = s.split(":")
+			try:
+				if len(parts) == 2:
+					return f"{int(parts[0]):02d}:{int(parts[1]):02d}:00"
+				if len(parts) >= 3:
+					return f"{int(parts[0]):02d}:{int(parts[1]):02d}:{int(float(parts[2])):02d}"
+			except Exception:
+				return None
+			return None
+
+		def _matches_t(row_t, op, v1, v2):
+			if not op:
+				return True
+			t_norm = _norm_t(row_t)
+			t1 = _norm_t(v1)
+			t2 = _norm_t(v2)
+			if op == "between":
+				if not (t1 and t2):
+					return True
+				return bool(t_norm and t1 <= t_norm <= t2)
+			if not t1:
+				return True
+			if not t_norm:
+				return False
+			if op == "<":
+				return t_norm < t1
+			if op == ">":
+				return t_norm > t1
+			if op == "<=":
+				return t_norm <= t1
+			if op == ">=":
+				return t_norm >= t1
+			return True
+
+		if in_op or out_op:
+			final_data = [
+				r for r in final_data
+				if _matches_t(r.get("in_time"), in_op, in_val, in_to)
+				and _matches_t(r.get("out_time"), out_op, out_val, out_to)
+			]
+
 		return final_data
 	except Exception as e:
 		frappe.log_error(frappe.get_traceback(), "Attendance Report Error")
